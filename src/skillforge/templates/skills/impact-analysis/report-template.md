@@ -26,6 +26,11 @@ flowchart LR
   d1a --> d2a[Indirect dependent]
 ```
 
+## Features touched
+| Feature | Acceptance criteria to re-check | Tasks |
+| --- | --- | --- |
+<!-- from changes.py "Features whose plan/tasks name these files" -->
+
 ## External contracts touched
 | Contract | Type (REST / DB / topic / config / file) | Consumers | Owner |
 | --- | --- | --- | --- |

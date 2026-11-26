@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify a feature against its spec: traceability matrix, gates, task status and scope.
 
-Usage: spec_verify.py specs/NNN-slug [--base origin/main] [--root .] [--strict] [--json]
+Usage: spec_verify.py {{FEATURES_DIR}}/NNN-slug [--base origin/main] [--root .] [--strict] [--json]
 
 Reads spec.md (AC-x.y / NFR-n IDs, status, [NEEDS CLARIFICATION]), plan.md (status, "Files to change"),
 tasks.md (- [ ] T001 ... (AC-1.1)), test files that mention requirement IDs, and git for changed files.
@@ -86,7 +86,7 @@ def main():
     if sec:
         for line in sec.group(1).splitlines():
             if line.strip().startswith(("-", "*")) and "<!--" not in line:
-                planned.update(p.strip().lstrip("./") for p in re.findall(r"`([^`]+)`", line)
+                planned.update(re.sub(r"^(\./)+", "", p.strip()) for p in re.findall(r"`([^`]+)`", line)
                                if "path/to" not in p and "..." not in p)
 
     # ---- tests mentioning IDs

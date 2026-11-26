@@ -9,11 +9,11 @@
 - Stack: <e.g. Java 21 + Spring Boot 3, Python 3.12 + FastAPI, PostgreSQL, Kafka>
 - Build: `<./gradlew build | mvn -q verify | uv run pytest>`
 - Run locally: `<command>`
-- Key docs: `specs/` (feature specs), `docs/architecture/`, `docs/adr/`
+- Key docs: `{{FEATURES_DIR}}/` (one folder per feature: feature.md, spec, plan, tasks, impact, arch-fit; catalog in `{{FEATURES_DIR}}/README.md`), `docs/architecture/` (repo-wide), `docs/adr/`
 
 ## Engineering principles
 <!-- The project's "constitution": the plan skill checks every design against these. Edit to fit the repo; keep them testable. -->
-1. **Spec first.** Features start as `specs/NNN-<slug>/spec.md`; code never adds behaviour the spec doesn't describe.
+1. **Spec first.** Features start as `{{FEATURES_DIR}}/NNN-<slug>/spec.md`; code never adds behaviour the spec doesn't describe.
 2. **Test first.** Every acceptance criterion has an automated test that names its ID (e.g. `AC-1.2`).
 3. **Backward-compatible contracts.** Public APIs, DB schemas, messages and config change by expand → migrate → contract; no breaking change without a versioned plan.
 4. **Simple over clever.** Reuse existing modules and libraries before adding new ones; no new dependency without a reason in the plan.

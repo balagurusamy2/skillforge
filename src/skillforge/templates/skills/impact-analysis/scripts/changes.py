@@ -245,6 +245,43 @@ def html_owner(root, html_path):
     return None
 
 
+FEATURE_DIRS = ("{{FEATURES_DIR}}", "specs")   # current layout first, old Spec Kit layout second
+TASK_RE = re.compile(r"^\s*- \[( |x|X)\] (T\d+)[^(\n]*(\(([^)]*)\))?")
+
+
+def features_touched(root, paths):
+    """Reverse lookup, no LLM: which feature folders planned work on these files, and which
+    tasks / acceptance criteria name them (from the `Files:` lines in tasks.md and plan.md)."""
+    hits = []
+    want = {p.replace("\\", "/") for p in paths}
+    for fd in FEATURE_DIRS:
+        base = root / fd
+        if "{{" in fd or not base.is_dir():
+            continue
+        for feat in sorted(d for d in base.iterdir() if d.is_dir()):
+            files, tasks, acs = set(), [], set()
+            for doc in ("tasks.md", "plan.md"):
+                f = feat / doc
+                if not f.is_file():
+                    continue
+                cur = None
+                for line in f.read_text(encoding="utf-8", errors="ignore").splitlines():
+                    m = TASK_RE.match(line) if doc == "tasks.md" else None
+                    if m:
+                        cur = (m.group(2), m.group(4) or "")
+                    named = {w for w in want if w in line or Path(w).name in re.findall(r"`([^`]+)`", line)}
+                    if named:
+                        files |= named
+                        acs |= set(re.findall(r"\b(?:AC-\d+\.\d+|NFR-\d+)\b", line))
+                        if cur:
+                            tasks.append(cur[0])
+                            acs |= {x.strip() for x in cur[1].split(",") if x.strip()}
+            if files:
+                hits.append({"feature": f"{fd}/{feat.name}", "files": sorted(files),
+                             "tasks": sorted(set(tasks)), "criteria": sorted(acs)})
+    return hits
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=".")
@@ -331,6 +368,9 @@ def main():
         }
     for lang, path in deleted:
         result["deleted_or_renamed"].append({"file": path, "still_referenced_by": deleted_refs(root, lang, path)})
+    touched = {p for _, p, _ in changes} | {
+        d["item"] for r in result["languages"].values() for d in r["dependents"] if "/" in d["item"]}
+    result["features_touched"] = features_touched(root, touched)
 
     if a.json:
         print(json.dumps(result, indent=2))
@@ -358,6 +398,12 @@ def main():
             print(f"  {d['file']}: {len(d['still_referenced_by'])} reference(s)")
             for h in d["still_referenced_by"][:20]:
                 print(f"     {h}")
+        print()
+    if result["features_touched"]:
+        print("== Features whose plan/tasks name these files (re-check their acceptance criteria):")
+        for f in result["features_touched"]:
+            print(f"  {f['feature']}: {', '.join(f['criteria']) or 'no AC ids'}"
+                  f"  (tasks {', '.join(f['tasks']) or '-'}; files {', '.join(f['files'][:5])})")
         print()
     if other:
         print("== Other changed files (check with references/non-code-links.md):")

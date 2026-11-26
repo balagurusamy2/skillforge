@@ -12,7 +12,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/<your-org>/skillforge/main/scripts/install.ps1))) -Repo <your-org>/skillforge -Ref v0.3.0
 
 # Option C: plain uv
-uv tool install git+https://github.com/<your-org>/skillforge@v0.3.0
+uv tool install git+https://github.com/<your-org>/skillforge@v0.4.0
 
 # Set up a project (new or existing)
 .\scripts\init-project.ps1 -Path C:\work\my-app -Create -GitInit -Profiles java -Commit
@@ -41,12 +41,16 @@ uv tool upgrade skillforge
 skillforge update            # keeps locally edited files, writes *.skillforge-new beside them
 skillforge status            # edited / missing files, unapproved or changed vendored skills
 skillforge list              # core, stack, team and vendored skills; agents; profiles
-skillforge new-spec "Reject duplicate orders"   # starts specs/001-reject-duplicate-orders/
+skillforge new-feature "Reject duplicate orders" --source <issue URL>   # .github/features/001-reject-duplicate-orders/
+skillforge migrate-layout --dry-run   # older repos: move specs/ + docs/impact + fit-* into feature folders
 skillforge run impact-analysis/changes.py --base origin/main   # run any skill script, no python3 needed
+skillforge graphify setup    # install Graphify (uv), connect it to Copilot/Claude, add refresh hooks
+skillforge graphify build    # code graph, local, no model;  `/graphify . --update` in chat adds feature docs
+skillforge graphify status   # installed? hooks? graph and feature docs fresh?
 ```
 
 Options for `init`: `--tools claude|copilot|claude,copilot`, `--profiles auto|none|java,python,angular`,
-`--skills-location auto|claude|github`.
+`--skills-location auto|claude|github`, `--features-dir .github/features` (default), `--graphify` (also run `graphify setup`).
 
 ## Where files go
 | Path | Used by | Purpose |
@@ -60,6 +64,8 @@ Options for `init`: `--tools claude|copilot|claude,copilot`, `--profiles auto|no
 | `.github/agents/*.agent.md` / `.claude/agents/*.md` | Copilot / Claude | orchestrator, architect, reviewer |
 | `.vscode/mcp.json` / `.mcp.json` | Copilot / Claude | MCP servers (GitHub, Context7, Playwright, Atlassian) |
 | `.claude/settings.json` | Claude | Deny rules + post-edit format hook |
+| `.github/features/NNN-slug/` | both (+ people) | **One folder per feature**: `feature.md` (status, sources, conventions — start here), `spec.md`, `plan.md`, `tasks.md`, `impact.md`, `arch-fit.md`. Catalog + change log in `.github/features/README.md`. Owned by the team, never overwritten by `update` |
+| `docs/architecture/`, `docs/adr/` | both | Repo-wide only: architecture profile, reports, ADRs |
 | `.skillforge/` | Skillforge | `config.json`, `lock.json`, `skills/` (team + vendored skills), `architecture.json` (fitness rules) |
 
 With both tools, every skill is written to `.github/skills` **and** `.claude/skills` (identical copies kept in sync by the lock file). VS Code then lists each skill twice on its Skills page. If that bothers you, use `--skills-location claude`: Copilot also reads `.claude/skills`, so one copy serves both.
@@ -78,13 +84,15 @@ With both tools, every skill is written to `.github/skills` **and** `.claude/ski
 ## Spec-driven development
 | Step | Skill (`/name`) | Output | Gate |
 | --- | --- | --- | --- |
-| 1 | `spec` | `specs/NNN-slug/spec.md`: `US-n`, `AC-n.m` (Gherkin), `NFR-n` | no `[NEEDS CLARIFICATION]`, Approved |
+| 1 | `spec` | `.github/features/NNN-slug/spec.md` (+ `feature.md`, catalog row): `US-n`, `AC-n.m` (Gherkin), `NFR-n` | no `[NEEDS CLARIFICATION]`, Approved |
 | 2 | `plan` (runs `impact-analysis` + `architecture-fit`) | `plan.md`: fit level + placement, files to change, contracts, impact, principles, tests | Approved, no new fitness violations |
 | 3 | `tasks` | `tasks.md`: `T001 [P] … (AC-1.1)` in phases, test first | every AC and planned file covered |
 | 4 | `implement-task` (repeat) | code + tests named with AC IDs | tests green, no unplanned files |
 | 5 | `spec-verify` | AC → task → test matrix, scope check, fitness check | verdict PASS |
 
-Layout matches GitHub Spec Kit (`specs/NNN-feature/…`), so you can switch without moving files.
+Each feature keeps everything in one folder, so one link (or the issue's branch) gives an agent the whole context. The file names inside match GitHub Spec Kit; only the parent folder differs (`.github/features/` instead of `specs/`, or pick another with `--features-dir`). The scripts still accept an old `specs/NNN-…` path, and `skillforge migrate-layout` moves an existing repo over (it also fixes a `.github/Features` folder whose case differs — Windows ignores case, GitHub doesn't).
+
+**Graphify and feature docs.** The Graphify commit hook re-parses code only; Markdown needs Graphify's semantic pass, which uses a model, so it is never run from a hook. Set it up with `skillforge graphify setup` (or `init --graphify`); update docs by hand (`/graphify . --update`) or let the agent decide: `detect_stack.py` reports when feature docs changed after the graph was built, and `changes.py` already lists which features' plan/tasks name the changed files — with no model call.
 
 ## Architecture fit (requirement vs existing architecture)
 ```bash
@@ -92,7 +100,7 @@ S=.github/skills/architecture-fit/scripts       # or .claude/skills/...
 python3 $S/fitness.py init                      # propose .skillforge/architecture.json; review it
 python3 $S/fitness.py baseline                  # legacy code: accept today's violations
 python3 $S/arch_profile.py --out docs/architecture/profile.md
-python3 $S/arch_fit.py --answers docs/architecture/fit-x.json --profile docs/architecture/profile.json --plan specs/001-x/plan.md
+python3 $S/arch_fit.py --answers .github/features/001-x/arch-fit.json --profile docs/architecture/profile.json --plan .github/features/001-x/plan.md
 python3 $S/fitness.py check --base origin/main  # fails only on NEW violations
 python3 $S/fitness.py export archunit           # or import-linter / dependency-cruiser for the build
 ```
@@ -121,7 +129,9 @@ Run in Git Bash or WSL (needs `git` and `python3`):
 bash tests/impact_scenarios.sh      # changes.py: signature / body / removed / new / field-only
 bash tests/sdd_scenario.sh          # spec -> plan -> tasks -> verify (GAPS then PASS)
 bash tests/arch_fit_scenarios.sh    # L0..L3 decisions, provisional questions, plan metrics
+bash tests/graphify_scenario.sh     # graphify setup/build/hooks/status with fake uv + graphify
+bash tests/migrate_scenario.sh      # old specs/ + docs -> .github/features/, links rewritten, case clash
 ```
 
 Release: bump `version` in `pyproject.toml` and `src/skillforge/__init__.py`, tag `vX.Y.Z`, push.
-Teams can pin: `uv tool install git+https://github.com/<org>/skillforge@v0.3.0`.
+Teams can pin: `uv tool install git+https://github.com/<org>/skillforge@v0.4.0`.

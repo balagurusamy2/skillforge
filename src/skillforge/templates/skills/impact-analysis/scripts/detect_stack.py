@@ -135,6 +135,21 @@ def main():
         return "fresh"
 
     graph_state = age_state(root / "graphify-out", "graph", "rebuild with /graphify .")
+    # Feature docs: the graphify commit hook re-parses code only, never Markdown.
+    feat_dir = root / "{{FEATURES_DIR}}"
+    feat_md = [f for f in feat_dir.rglob("*.md")] if "{{" not in str(feat_dir) and feat_dir.is_dir() else []
+    graph_files = [f for f in (root / "graphify-out").rglob("*") if f.is_file()] if (root / "graphify-out").exists() else []
+    newest_md = max((f.stat().st_mtime for f in feat_md), default=0)
+    newest_graph = max((f.stat().st_mtime for f in graph_files), default=0)
+    if not feat_md:
+        docs_state = "no feature docs"
+    elif not graph_files:
+        docs_state = f"{len(feat_md)} feature doc(s), not in a graph (optional: /graphify . --update)"
+    elif newest_md > newest_graph:
+        docs_state = (f"{len(feat_md)} feature doc(s), changed since the graph was built "
+                      f"(optional: /graphify . --update; the commit hook does not index Markdown)")
+    else:
+        docs_state = f"{len(feat_md)} feature doc(s), graph is newer"
     classes_state = "n/a"
     if compiled:
         stale = [c for c in compiled
@@ -154,6 +169,7 @@ def main():
         "tools_available": [t for t, ok in tools.items() if ok],
         "tools_missing": [t for t, ok in tools.items() if not ok],
         "graphify": graph_state,
+        "feature_docs": docs_state,
         "compiled_classes_state": classes_state,
         "read_references": refs,
     }
@@ -170,6 +186,7 @@ def main():
     print("Tools available: " + ", ".join(result["tools_available"]))
     print("Tools missing:   " + ", ".join(result["tools_missing"]))
     print("Graphify graph:  " + graph_state)
+    print("Feature docs:    " + docs_state)
     print("Read references: " + ", ".join(refs))
 
 

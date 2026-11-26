@@ -4,10 +4,10 @@
 | --- | --- |
 | Spec | [spec.md](spec.md) |
 | Status | Draft |
-| Impact report | docs/impact/<slug>.md |
+| Impact report | impact.md (this folder) |
 
 ## Approach
-**Architecture fit:** L? (<change in place | new component | new module | new service/project>), placed in `<module/package or repo>`. Report: docs/architecture/fit-<slug>.md
+**Architecture fit:** L? (<change in place | new component | new module | new service/project>), placed in `<module/package or repo>`. Report: arch-fit.md (this folder)
 
 <Design in a few paragraphs. Options considered → choice → why. ADR links.>
 

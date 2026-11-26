@@ -4,10 +4,11 @@
 #   ./scripts/init-project.sh --path ~/projects/demo --create --git-init --profiles java
 #   ./scripts/init-project.sh --path . --tools copilot --skills-location github --commit
 #   ./scripts/init-project.sh --path ../legacy-app --fitness
+#   ./scripts/init-project.sh --path . --graphify      # install Graphify, connect it, hooks, code graph
 set -euo pipefail
 
 PROJECT="." TOOLS="claude,copilot" PROFILES="auto" LOCATION="auto"
-CREATE=0 GITINIT=0 COMMIT=0 FITNESS=0 FORCE=0 DRY=0
+CREATE=0 GITINIT=0 COMMIT=0 FITNESS=0 GRAPHIFY=0 FORCE=0 DRY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --path) PROJECT="$2"; shift 2 ;;
@@ -18,6 +19,7 @@ while [ $# -gt 0 ]; do
     --git-init) GITINIT=1; shift ;;
     --commit) COMMIT=1; shift ;;
     --fitness) FITNESS=1; shift ;;
+    --graphify) GRAPHIFY=1; shift ;;
     --force) FORCE=1; shift ;;
     --dry-run) DRY=1; shift ;;
     -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
@@ -76,6 +78,12 @@ if [ "$FITNESS" = 1 ]; then
 fi
 
 step "Status"
+if [ "$GRAPHIFY" = 1 ]; then
+  step "Graphify (code knowledge graph)"
+  if [ -d .git ]; then sf graphify setup; else sf graphify setup --no-hooks; warn "not a git repo: no refresh hooks"; fi
+  sf graphify build
+fi
+
 sf status
 
 if [ "$COMMIT" = 1 ] && [ "$is_repo" = 1 ]; then
@@ -87,4 +95,4 @@ fi
 
 step "Next"
 echo '  Open the folder in VS Code (Copilot) or run `claude` here.'
-echo '  Start a feature:  skillforge new-spec "My feature"   then  /spec /plan /tasks /implement-task /spec-verify'
+echo '  Start a feature:  skillforge new-feature "My feature" --source <issue URL>   then  /spec /plan /tasks /implement-task /spec-verify'

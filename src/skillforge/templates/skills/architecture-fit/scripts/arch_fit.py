@@ -7,7 +7,7 @@
   L3  new service / project       separate deployable (own repo or service), own data, own release
 
 Usage:
-  arch_fit.py --answers fit-answers.json [--profile profile.json] [--plan specs/NNN/plan.md] [--root .] [--json]
+  arch_fit.py --answers fit-answers.json [--profile profile.json] [--plan {{FEATURES_DIR}}/NNN/plan.md] [--root .] [--json]
 
 fit-answers.json (the agent fills it from the spec, with evidence for each driver; null = unknown):
   {"change": "...", "host_module": "order",

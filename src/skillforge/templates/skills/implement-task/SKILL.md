@@ -1,6 +1,6 @@
 ---
 name: implement-task
-description: Implement the next task from specs/NNN-feature/tasks.md test-first, staying inside the approved plan, then tick it off. Step 4 of spec-driven development, repeated until all tasks are done. Use when asked to implement, continue or do the next task of a specified feature.
+description: Implement the next task from {{FEATURES_DIR}}/NNN-<slug>/tasks.md test-first, staying inside the approved plan, then tick it off. Step 4 of spec-driven development, repeated until all tasks are done. Use when asked to implement, continue or do the next task of a specified feature.
 ---
 # Implement task (step 4 of spec-driven development, repeat per task)
 

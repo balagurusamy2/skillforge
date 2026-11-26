@@ -14,6 +14,8 @@
   .\scripts\init-project.ps1 -Path . -Tools copilot -SkillsLocation github -Commit
 .EXAMPLE
   .\scripts\init-project.ps1 -Path ..\legacy-app -Fitness        # also propose architecture rules + baseline
+.EXAMPLE
+  .\scripts\init-project.ps1 -Path . -Graphify                    # also install Graphify, connect it, add hooks, build the code graph
 #>
 [CmdletBinding()]
 param(
@@ -26,6 +28,7 @@ param(
     [switch]$GitInit,                               # git init -b main if not a repo
     [switch]$Commit,                                # commit the Skillforge files
     [switch]$Fitness,                               # fitness.py init + baseline (existing code)
+    [switch]$Graphify,                              # skillforge graphify setup + build
     [switch]$Force,                                 # overwrite locally edited Skillforge files
     [switch]$DryRun
 )
@@ -135,6 +138,14 @@ if ($Fitness) {
     }
 }
 
+# ---------------------------------------------------------------- graphify
+if ($Graphify) {
+    Write-Step 'Graphify (code knowledge graph)'
+    if ($isRepo) { Invoke-Skillforge @('graphify', 'setup') }
+    else { Invoke-Skillforge @('graphify', 'setup', '--no-hooks'); Write-Warn2 'not a git repo: no refresh hooks' }
+    Invoke-Skillforge @('graphify', 'build')
+}
+
 # ---------------------------------------------------------------- status + commit
 Write-Step 'Status'
 Invoke-Skillforge @('status')
@@ -150,4 +161,4 @@ if ($Commit -and $isRepo) {
 
 Write-Step 'Next'
 Write-Host '  Open the folder in VS Code (Copilot) or run `claude` here.'
-Write-Host '  Start a feature:  skillforge new-spec "My feature"   then  /spec  /plan  /tasks  /implement-task  /spec-verify'
+Write-Host '  Start a feature:  skillforge new-feature "My feature" --source <issue URL>   then  /spec  /plan  /tasks  /implement-task  /spec-verify'

@@ -1,5 +1,5 @@
 #!/bin/bash
-# End-to-end spec-driven flow: init -> new-spec -> spec/plan/tasks -> partial build (gaps) -> complete (PASS).
+# End-to-end spec-driven flow: init -> new-feature -> spec/plan/tasks -> partial build (gaps) -> complete (PASS).
 # Simulates what the agent writes at each step. Run from the repo root: bash tests/sdd_scenario.sh
 set -e
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -9,10 +9,12 @@ R="${TMPDIR:-/tmp}/skillforge-sdd"; rm -rf "$R"; python3 "$HERE/tests/make_fixtu
 $SF init --tools claude,copilot --profiles java >/dev/null && git add -A && git commit -qm "skillforge setup"
 BASE=$(git rev-parse --abbrev-ref HEAD); git checkout -q -b feature/dup-orders
 
-echo "== new-spec numbering"
-$SF new-spec "Reject duplicate orders"
-$SF new-spec "Order export" >/dev/null && ls specs
-S=specs/001-reject-duplicate-orders
+echo "== new-feature numbering + catalog"
+$SF new-feature "Reject duplicate orders" --source https://github.com/acme/backlog/issues/12
+$SF new-spec "Order export" >/dev/null && ls .github/features
+S=.github/features/001-reject-duplicate-orders
+ls $S; grep -E "^\| 00" .github/features/README.md; grep -c "Proposed" .github/features/README.md
+grep "Source" $S/feature.md
 V="python3 .claude/skills/spec-verify/scripts/spec_verify.py $S --base $BASE"
 
 # ---- step 1: spec (as the spec skill would write it), one clarification still open
@@ -86,3 +88,7 @@ git checkout -q -- src/main/java/com/acme/parts/Part.java
 
 echo; echo "== spec-verify: complete (expect PASS)"
 $V --strict && echo "strict exit code: 0"
+
+echo; echo "== changes.py: which features plan the changed files"
+python3 .claude/skills/impact-analysis/scripts/changes.py --base $BASE | sed -n '/== Features/,/^$/p'
+

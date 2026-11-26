@@ -1,10 +1,10 @@
 ---
 name: plan
-description: Turn an approved spec into a technical plan in specs/NNN-feature/plan.md, covering approach, impact analysis of the existing code, files to change, data and API contracts, risks, a check against the engineering principles, and the test approach per acceptance criterion. Step 2 of spec-driven development. Use after a spec is approved, or when asked how to build a specified feature.
+description: Turn an approved spec into a technical plan in {{FEATURES_DIR}}/NNN-<slug>/plan.md, covering approach, impact analysis of the existing code, files to change, data and API contracts, risks, a check against the engineering principles, and the test approach per acceptance criterion. Step 2 of spec-driven development. Use after a spec is approved, or when asked how to build a specified feature.
 ---
 # Plan (step 2 of spec-driven development)
 
-Input: an **Approved** `specs/NNN-*/spec.md`. Refuse to plan if it still has `[NEEDS CLARIFICATION]` markers; list them instead.
+Input: an **Approved** `{{FEATURES_DIR}}/NNN-*/spec.md`. Refuse to plan if it still has `[NEEDS CLARIFICATION]` markers; list them instead.
 
 ## Steps
 1. Read `spec.md`, `AGENTS.md` (*Engineering principles*, stack, build commands) and related ADRs in `docs/adr/`.

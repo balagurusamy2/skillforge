@@ -13,7 +13,7 @@ python3 <skill>/scripts/arch_profile.py --out docs/architecture/profile.md
 This gives deployables, modules, layering style (by layer, by feature, hexagonal), the module dependency table with fan-in, module **cycles**, datastores, integration clients and ADRs. If `.skillforge/architecture.json` doesn't exist yet, run `fitness.py init` (Step 4) first and review it, because the profile uses its module pattern.
 
 ## Step 2: Score the requirement (fill the answers file)
-Copy `fit-answers-template.json` to `docs/architecture/fit-<slug>.json` and fill **every driver** from the spec, the profile and the impact analysis:
+Copy `fit-answers-template.json` to `{{FEATURES_DIR}}/NNN-<slug>/arch-fit.json` and fill **every driver** from the spec, the profile and the impact analysis:
 - `value`: `true` / `false`, or `null` when the spec doesn't say. Never guess; null drivers become questions.
 - `evidence`: the spec ID (`US-2`, `NFR-1`), file path or profile fact that justifies the answer.
 - `host_module`: the existing module where it would live if it stays (from the profile).
@@ -31,8 +31,8 @@ Copy `fit-answers-template.json` to `docs/architecture/fit-<slug>.json` and fill
 
 ## Step 3: Get the recommendation (automatic and repeatable)
 ```
-python3 <skill>/scripts/arch_fit.py --answers docs/architecture/fit-<slug>.json \
-    --profile docs/architecture/profile.json --plan specs/NNN-<slug>/plan.md
+python3 <skill>/scripts/arch_fit.py --answers {{FEATURES_DIR}}/NNN-<slug>/arch-fit.json \
+    --profile docs/architecture/profile.json --plan {{FEATURES_DIR}}/NNN-<slug>/plan.md
 ```
 The rules are fixed and listed in the script, so the same evidence always gives the same level:
 - **L3 new service/project**: a new capability, not mostly reuse, and at least 2 strong drivers (own data, different NFRs, independent release, different tech, isolation), or different tech/isolation is required.
@@ -54,7 +54,7 @@ Rules: layers may only depend downward, no module cycles, independent modules (e
 For an L2/L3 decision, add the new boundary to `architecture.json` (a `forbidden` rule so nothing reaches the new module's internals) in the same change.
 
 ## Step 5: Write it up
-Write `docs/architecture/fit-<slug>.md`: the recommendation and why (driver table with evidence), placement (module/package, or repo name and interface for L3), alternatives rejected, consequences, fitness results, open questions. For L2/L3 also write an ADR with the `architecture-report` skill. In spec-driven work, put the level and placement in `plan.md` → *Approach*.
+Write `{{FEATURES_DIR}}/NNN-<slug>/arch-fit.md` (or `docs/architecture/fit-<slug>.md` for a change outside a feature folder): the recommendation and why (driver table with evidence), placement (module/package, or repo name and interface for L3), alternatives rejected, consequences, fitness results, open questions. For L2/L3 also write an ADR with the `architecture-report` skill. In spec-driven work, put the level and placement in `plan.md` → *Approach*.
 
 ## Review mode (no new requirement)
 "Review our architecture": Step 1 + `fitness.py check` (no baseline). Report cycles, upward layer dependencies, hotspot modules (highest fan-in + churn from `impact-analysis/scripts/cochange.py`), and suggest the 3 most valuable fixes, each with effort and risk.

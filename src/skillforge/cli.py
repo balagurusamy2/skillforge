@@ -9,8 +9,10 @@ Usage:
     skillforge add <owner/repo | git-url | path> [--skill NAME] [--ref REF] [--yes]
     skillforge remove <skill-name>
     skillforge new-skill <name> "<description>"
-    skillforge new-spec "<feature title>"
+    skillforge new-feature "<feature title>" [--source URL ...]   # alias: new-spec
+    skillforge migrate-layout [--dry-run]       # move specs/, docs/impact, docs/architecture/fit-* into feature folders
     skillforge run <skill>/<script>.py [args]     # run a skill script (no python3 needed)
+    skillforge graphify setup|build|hooks|status  # install + wire up Graphify (code knowledge graph)
 """
 from __future__ import annotations
 
@@ -35,6 +37,7 @@ CONFIG = f"{STATE_DIR}/config.json"
 LOCK = f"{STATE_DIR}/lock.json"
 VENDOR = f"{STATE_DIR}/skills"      # team-local and vendored skills (source of truth)
 ALL_TOOLS = ("claude", "copilot")
+FEATURES_DIR = ".github/features"   # one folder per feature: feature.md, spec, plan, tasks, impact, arch-fit
 
 
 # ---------------------------------------------------------------- helpers
@@ -121,8 +124,13 @@ def skill_sources(profiles: list[str], root: Path | None = None):
 
 
 def render(tools: list[str], profiles: list[str], location: str = "auto",
-           root: Path | None = None) -> dict[str, str]:
+           root: Path | None = None, features_dir: str = FEATURES_DIR) -> dict[str, str]:
     """Return {relative_path: content} for everything Skillforge owns."""
+    out = _render(tools, profiles, location, root)
+    return {k: v.replace("{{FEATURES_DIR}}", features_dir) for k, v in out.items()}
+
+
+def _render(tools, profiles, location, root) -> dict[str, str]:
     out: dict[str, str] = {}
     sdirs = skill_dirs(tools, location)
     primary = sdirs[-1] if sdirs else ".claude/skills"   # path skills use to reach each other
@@ -190,13 +198,14 @@ def load_json(path: Path, default):
     return json.loads(path.read_text()) if path.exists() else default
 
 
-def sync(root: Path, tools, profiles, force=False, dry=False, location="auto") -> int:
+def sync(root: Path, tools, profiles, force=False, dry=False, location="auto",
+         features_dir=FEATURES_DIR) -> int:
     lock = load_json(root / LOCK, {"files": {}})
     old_hashes: dict = lock.get("files", {})
     new_hashes: dict = {}
     wrote = kept = 0
 
-    for rel, content in render(tools, profiles, location, root).items():
+    for rel, content in render(tools, profiles, location, root, features_dir).items():
         dest = root / rel
         new_hashes[rel] = sha(content)
         if dest.exists():
@@ -235,7 +244,8 @@ def sync(root: Path, tools, profiles, force=False, dry=False, location="auto") -
         (root / LOCK).write_text(json.dumps(
             {"version": __version__, "files": new_hashes}, indent=2) + "\n")
         (root / CONFIG).write_text(json.dumps(
-            {"tools": tools, "profiles": profiles, "skills_location": location}, indent=2) + "\n")
+            {"tools": tools, "profiles": profiles, "skills_location": location,
+             "features_dir": features_dir}, indent=2) + "\n")
     print(f"\n{'[dry-run] ' if dry else ''}{wrote} written, {kept} kept "
           f"(skillforge {__version__})")
     return 0
@@ -281,11 +291,13 @@ def need_cfg(root: Path) -> dict:
     if not cfg:
         sys.exit("no .skillforge/config.json here — run `skillforge init` first")
     cfg.setdefault("skills_location", "auto")
+    cfg.setdefault("features_dir", FEATURES_DIR)
     return cfg
 
 
 def resync(root: Path, cfg: dict, force=False, dry=False) -> int:
-    return sync(root, cfg["tools"], cfg["profiles"], force, dry, cfg["skills_location"])
+    return sync(root, cfg["tools"], cfg["profiles"], force, dry, cfg["skills_location"],
+                cfg["features_dir"])
 
 
 def cmd_init(a):
@@ -311,7 +323,14 @@ def cmd_init(a):
     if len(dirs) > 1:
         print("note: VS Code lists a skill once per folder, so each skill shows twice in "
               "Copilot's Skills page. Use --skills-location claude for a single copy.")
-    return sync(root, tools, profiles, a.force, a.dry_run, a.skills_location)
+    print(f"features -> {a.features_dir}/NNN-<slug>/")
+    rc = sync(root, tools, profiles, a.force, a.dry_run, a.skills_location,
+              a.features_dir.strip("/"))
+    if rc == 0 and a.graphify and not a.dry_run:
+        print("\nGraphify:")
+        if graphify_setup(root, tools) == 0:
+            graphify_hooks(root)
+    return rc
 
 
 def cmd_update(a):
@@ -332,7 +351,7 @@ def cmd_status(a):
     cfg = need_cfg(root)
     print(f"installed skillforge {lock['version']}, CLI {__version__}; tools={','.join(cfg['tools'])} "
           f"profiles={','.join(cfg['profiles']) or '-'} skills -> "
-          f"{', '.join(skill_dirs(cfg['tools'], cfg['skills_location']))}")
+          f"{', '.join(skill_dirs(cfg['tools'], cfg['skills_location']))}; features -> {cfg['features_dir']}")
     issues = 0
     for rel, h in sorted(lock["files"].items()):
         p = root / rel
@@ -571,22 +590,331 @@ def cmd_run(a):
     return subprocess.run([sys.executable, str(script), *args]).returncode
 
 
-def cmd_new_spec(a):
-    """Create specs/NNN-<slug>/ with spec, plan and tasks templates (Spec Kit-compatible layout)."""
-    slug = re.sub(r"[^a-z0-9]+", "-", a.title.lower()).strip("-")[:50] or "feature"
-    specs = Path.cwd() / "specs"
-    nums = [int(m.group(1)) for p in specs.glob("*") if p.is_dir()
-            and (m := re.match(r"(\d{3})-", p.name))] if specs.exists() else []
-    num = f"{(max(nums) + 1) if nums else 1:03d}"
-    d = specs / f"{num}-{slug}"
+def features_dir(root: Path) -> str:
+    cfg = load_json(root / CONFIG, {}) or {}
+    return cfg.get("features_dir", FEATURES_DIR)
+
+
+def slugify(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:50] or "feature"
+
+
+def catalog_add(root: Path, fdir: str, row: str, log: str, dry=False):
+    """Append a catalog row and a change-log line to <features>/README.md (created if missing)."""
+    cat = root / fdir / "README.md"
+    text = cat.read_text(encoding="utf-8") if cat.exists() else \
+        read_tpl("skills", "spec", "catalog-template.md")
+    lines = text.splitlines()
+    def insert_after_table(heading, new):
+        i = next((n for n, l in enumerate(lines) if l.strip().lower() == heading), None)
+        if i is None:
+            lines.extend(["", heading.title() if heading.startswith("## ") else heading, ""])
+            i = len(lines) - 1
+        j = i + 1
+        while j < len(lines) and not lines[j].startswith("|"):
+            j += 1
+        while j < len(lines) and lines[j].startswith("|"):
+            j += 1
+        lines.insert(j, new)
+    insert_after_table("## catalog", row)
+    insert_after_table("## change log", f"| {time.strftime('%Y-%m-%d')} | {log} |")
+    if not dry:
+        cat.parent.mkdir(parents=True, exist_ok=True)
+        cat.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def next_number(base: Path) -> str:
+    nums = [int(m.group(1)) for p in base.glob("*") if p.is_dir()
+            and (m := re.match(r"(\d{3})-", p.name))] if base.exists() else []
+    return f"{(max(nums) + 1) if nums else 1:03d}"
+
+
+def cmd_new_feature(a):
+    """Create <features>/NNN-<slug>/ with feature.md, spec.md, plan.md, tasks.md and a catalog row."""
+    root = Path.cwd()
+    fdir = features_dir(root)
+    parent = (root / fdir).parent
+    clash = [n for n in (os.listdir(parent) if parent.is_dir() else [])
+             if n.lower() == Path(fdir).name.lower() and n != Path(fdir).name]
+    if clash:
+        sys.exit(f"{parent.relative_to(root).as_posix()}/{clash[0]} differs only in case from {fdir}; "
+                 f"run `skillforge migrate-layout` first (Windows/macOS ignore case, GitHub does not)")
+    slug = slugify(a.title)
+    base = root / fdir
+    num = next_number(base)
+    d = base / f"{num}-{slug}"
     d.mkdir(parents=True)
-    for skill, name in (("spec", "spec"), ("plan", "plan"), ("tasks", "tasks")):
-        t = read_tpl("skills", skill, f"{name}-template.md")
+    sources = ", ".join(f"[{s.rstrip('/').rsplit('/', 1)[-1] if '/issues/' in s else s}]({s})"
+                        if s.startswith("http") else s for s in (a.source or [])) or "<issue / ticket links>"
+    for skill, name in (("spec", "feature"), ("spec", "spec"), ("plan", "plan"), ("tasks", "tasks")):
+        t = read_tpl("skills", skill, f"{name}-template.md").replace("{{FEATURES_DIR}}", fdir)
         t = t.replace("<Feature title>", a.title).replace("NNN-<slug>", f"{num}-{slug}")
+        if name == "feature":
+            t = t.replace("<issue / ticket links>", sources)
         (d / f"{name}.md").write_text(t, encoding="utf-8")
-    print(f"created {d.relative_to(Path.cwd())}/ (spec.md, plan.md, tasks.md)")
+    catalog_add(root, fdir, f"| {num} | [{a.title}]({num}-{slug}/feature.md) | Proposed | {sources} "
+                            f"| feature/{num}-{slug} |", f"Added {num} {a.title} (Proposed).")
+    print(f"created {d.relative_to(root).as_posix()}/ (feature.md, spec.md, plan.md, tasks.md) "
+          f"and a row in {fdir}/README.md")
     print("next: fill spec.md with the `spec` skill, e.g. /spec in Claude Code or Copilot")
     return 0
+
+
+def fix_dir_case(root: Path, rel: str, dry=False) -> list[str]:
+    """Windows and macOS folders ignore case, git and GitHub don't: an existing `.github/Features`
+    would swallow `.github/features` and every link to it would break on GitHub.
+    Rename any folder on the path whose case differs (via a temporary name). Returns old paths."""
+    fixed, cur = [], root
+    for part in Path(rel).parts:
+        names = os.listdir(cur) if cur.is_dir() else []
+        actual = next((n for n in names if n.lower() == part.lower()), None)
+        if actual and actual != part:
+            old_rel = (cur / actual).relative_to(root).as_posix()
+            print(f"  case   {old_rel}/  ->  {(cur / part).relative_to(root).as_posix()}/")
+            if not dry:
+                tmp = cur / f".{part}.skillforge-tmp"
+                os.rename(cur / actual, tmp)
+                os.rename(tmp, cur / part)
+            fixed.append(old_rel)
+        cur = cur / part
+    return fixed
+
+
+LINK = re.compile(r"(\]\()([^)\s#]+)(#[^)\s]*)?(\))")
+
+
+def cmd_migrate_layout(a):
+    """Move the old layout into one folder per feature under <features>/:
+    specs/NNN-x/*  ->  <features>/NNN-x/*         docs/impact/x.md            -> NNN-x/impact.md
+    .github/Features/x.md -> NNN-x/feature.md      docs/architecture/fit-x.md|json -> NNN-x/arch-fit.*
+    .github/project_changelog.md -> <features>/README.md
+    Relative Markdown links in moved files (and in other repo .md files) are rewritten."""
+    root = Path.cwd()
+    fdir = features_dir(root)
+    base = root / fdir
+    renamed_case = fix_dir_case(root, fdir, a.dry_run)
+    moves: dict[Path, Path] = {}
+    old_specs = root / "specs"
+    feats = sorted(p for p in old_specs.iterdir() if p.is_dir()) if old_specs.is_dir() else []
+    feats += sorted(p for p in base.iterdir() if p.is_dir()) if base.is_dir() else []
+    for f in feats:
+        num, _, slug = f.name.partition("-")
+        target = base / f.name
+        if f.parent == old_specs:
+            for x in sorted(f.rglob("*")):
+                if x.is_file():
+                    moves[x] = target / x.relative_to(f)
+        # loose per-feature docs: match on full slug, or on the slug without a numeric prefix
+        def find(folder, names):
+            for n in names:
+                c = root / folder / n
+                if c.is_file():
+                    return c
+        cands = {slug, f.name}
+        for folder, pat, dest in ((".github/Features", "{}.md", "feature.md"),
+                                  (".github/features", "{}.md", "feature.md"),
+                                  ("docs/impact", "{}.md", "impact.md"),
+                                  ("docs/architecture", "fit-{}.md", "arch-fit.md"),
+                                  ("docs/architecture", "fit-{}.json", "arch-fit.json")):
+            src = find(folder, [pat.format(c) for c in cands])
+            if src and not (target / dest).exists():
+                moves[src] = target / dest
+    for old in (".github/project_changelog.md", ".github/Features/README.md"):
+        if (root / old).is_file() and not (base / "README.md").exists():
+            moves[root / old] = base / "README.md"
+            break
+    seen, uniq = set(), {}
+    for s, d in moves.items():      # case-insensitive disks: two spellings, one file
+        st = s.stat()
+        key = (st.st_dev, st.st_ino)            # same file whatever the spelling
+        if key not in seen and not (d.exists() and os.path.samefile(s, d)):
+            seen.add(key)
+            uniq[s] = d
+    moves = uniq
+    if not moves:
+        print("nothing to migrate")
+        return 0
+    for s, d in moves.items():
+        print(f"  move   {s.relative_to(root).as_posix()}  ->  {d.relative_to(root).as_posix()}")
+
+    rmoves = {s.resolve(): d.resolve() for s, d in moves.items()}
+
+    def fix_links(text: str, old_at: Path, new_at: Path) -> str:
+        def sub(m):
+            href = m.group(2)
+            if re.match(r"^[a-z]+:|^/", href):
+                return m.group(0)
+            tgt = (old_at.parent / href).resolve()
+            if tgt == old_specs.resolve():
+                tgt = base.resolve()
+            elif tgt.is_relative_to(old_specs.resolve()) and tgt not in rmoves:
+                tgt = base.resolve() / tgt.relative_to(old_specs.resolve())   # a moved folder
+            if tgt.exists():
+                k = (tgt.stat().st_dev, tgt.stat().st_ino)
+                tgt = by_id.get(k, tgt).resolve()
+            else:
+                tgt = rmoves.get(tgt, tgt)
+            if tgt == (old_at.parent / href).resolve() and old_at == new_at:
+                return m.group(0)                                           # untouched link
+            rel = os.path.relpath(tgt, new_at.resolve().parent).replace("\\", "/")
+            return f"{m.group(1)}{rel}{m.group(3) or ''}{m.group(4)}"
+        return LINK.sub(sub, text)
+
+    # rewrite links in every Markdown file outside tool folders (moved or not)
+    skip = {".git", "node_modules", ".venv", ".claude", "graphify-out"}
+    managed = set(load_json(root / LOCK, {"files": {}})["files"])   # `update` re-renders these
+    mds = [p for p in root.rglob("*.md") if not (set(p.relative_to(root).parts) & skip)
+           and "skills" not in p.relative_to(root).parts
+           and (p.relative_to(root).as_posix() not in managed or p.name == "AGENTS.md")]
+    by_id = {(s.stat().st_dev, s.stat().st_ino): d for s, d in moves.items()}
+    for p in mds:
+        st = p.stat()
+        if (st.st_dev, st.st_ino) in by_id:          # moved: link base = where it will live
+            new_at = by_id[(st.st_dev, st.st_ino)]
+        else:
+            new_at = p
+        text = p.read_text(encoding="utf-8")
+        out = fix_links(text, p, new_at)
+        # bare code paths like `specs/001-x/spec.md` in prose
+        for s, d in moves.items():
+            out = out.replace(s.relative_to(root).as_posix(), d.relative_to(root).as_posix())
+        out = re.sub(r"(?<![\w./-])specs/(?=[`\s)]|NNN)", f"{fdir}/", out)
+        for old in renamed_case + ([".github/Features"] if (root / ".github/Features").is_dir() else []):
+            out = out.replace(old + "/", f"{fdir}/")
+        if out != text:
+            print(f"  links  {new_at.relative_to(root).as_posix()}")
+            if not a.dry_run:
+                p.write_text(out, encoding="utf-8")
+    if a.dry_run:
+        print("\n[dry-run] nothing moved")
+        return 0
+    for s, d in moves.items():
+        d.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(s, d)
+    # leave empty old folders for git to forget (removing them may be blocked); report them
+    left = [x for x in (old_specs, root / ".github/Features", root / "docs/impact") if x.is_dir()]
+    for x in left:
+        for sub in sorted((y for y in x.rglob("*") if y.is_dir()), reverse=True):
+            try:
+                sub.rmdir()
+            except OSError:
+                pass
+        try:
+            x.rmdir()
+        except OSError:
+            left_files = [y for y in x.rglob("*") if y.is_file()]
+            print(f"  note   {x.relative_to(root).as_posix()}/ " + (
+                "still has files" if left_files else "is empty but could not be removed: delete it yourself"))
+    print(f"\nmigrated {len(moves)} file(s) into {fdir}/. Review with `git status`, then commit "
+          f"(git detects the renames).")
+    return 0
+
+# ---------------------------------------------------------------- graphify
+GRAPHIFY_PKG = "graphifyy"      # PyPI name; the command is `graphify`
+
+
+def sh(cmd: list[str], cwd=None) -> int:
+    print("  $ " + " ".join(cmd))
+    try:
+        return subprocess.run(cmd, cwd=cwd).returncode
+    except FileNotFoundError:
+        print(f"  ! {cmd[0]} not found")
+        return 127
+
+
+def ensure_gitignore(root: Path, line: str):
+    gi = root / ".gitignore"
+    text = gi.read_text(encoding="utf-8") if gi.exists() else ""
+    if line not in text.splitlines():
+        gi.write_text(text + ("" if text.endswith("\n") or not text else "\n")
+                      + f"\n# Graphify local cache\n{line}\n", encoding="utf-8")
+        print(f"  .gitignore: added {line}")
+
+
+def graphify_setup(root: Path, tools: list[str]) -> int:
+    if not shutil.which("graphify"):
+        if not shutil.which("uv"):
+            print("Graphify is not installed and uv was not found. Install uv, then run:\n"
+                  f"  uv tool install {GRAPHIFY_PKG}")
+            return 1
+        if sh(["uv", "tool", "install", GRAPHIFY_PKG]) != 0:
+            return 1
+        sh(["uv", "tool", "update-shell"])
+        if not shutil.which("graphify"):
+            print("Installed, but `graphify` is not on PATH in this terminal yet. Open a new "
+                  "terminal and run `skillforge graphify setup` again.")
+            return 1
+    else:
+        print("graphify found: " + shutil.which("graphify"))
+    # Connect it to the assistants so /graphify works in chat.
+    if "copilot" in tools:
+        sh(["graphify", "vscode", "install"], cwd=root)
+    if "claude" in tools:
+        sh(["graphify", "install"], cwd=root)
+    ensure_gitignore(root, "graphify-out/")
+    return 0
+
+
+def skill_script(root: Path, rel: str):
+    return next((root / d / rel for d in (".claude/skills", ".github/skills")
+                 if (root / d / rel).exists()), None)
+
+
+def graphify_hooks(root: Path, no_checkout=False, remove=False) -> int:
+    if not (root / ".git").exists():
+        print("not a git repository: skipping hooks")
+        return 1
+    script = skill_script(root, "impact-analysis/scripts/refresh_hooks.py")
+    if remove:
+        if script:
+            subprocess.run([sys.executable, str(script), "--root", str(root), "--remove"])
+        return sh(["graphify", "hook", "uninstall"], cwd=root)
+    rc = sh(["graphify", "hook", "install"], cwd=root)       # rebuild code graph after commit
+    if rc == 0 and script:                                   # ... and after pull/rebase/checkout
+        rc = subprocess.run([sys.executable, str(script), "--root", str(root),
+                             *(["--no-checkout"] if no_checkout else [])]).returncode
+    return rc
+
+
+def cmd_graphify(a):
+    root = Path.cwd()
+    cfg = load_json(root / CONFIG, {}) or {}
+    tools = cfg.get("tools", list(ALL_TOOLS))
+    if a.action == "setup":
+        rc = graphify_setup(root, tools)
+        if rc == 0 and not a.no_hooks:
+            rc = graphify_hooks(root, a.no_checkout)
+        if rc == 0:
+            print("\nnext: `skillforge graphify build` (code graph, no model), or type `/graphify .` "
+                  "in Copilot/Claude chat (code + docs; docs use the chat model)")
+        return rc
+    if a.action == "hooks":
+        return graphify_hooks(root, a.no_checkout, a.remove)
+    if a.action == "build":
+        if not shutil.which("graphify"):
+            sys.exit("graphify not installed: run `skillforge graphify setup`")
+        rc = sh(["graphify", "extract", a.path, "--code-only"], cwd=root)
+        if rc != 0:
+            print("  extract failed; trying `graphify update`")
+            rc = sh(["graphify", "update", a.path], cwd=root)
+        if rc == 0:
+            print(f"\ncode graph built in graphify-out/. Feature docs ({features_dir(root)}) need "
+                  "the semantic pass: type `/graphify . --update` in chat when you want them.")
+        return rc
+    # status: graph + feature-doc freshness, from the impact-analysis skill
+    script = skill_script(root, "impact-analysis/scripts/detect_stack.py")
+    if not script:
+        sys.exit("impact-analysis skill not installed here: run `skillforge init` first")
+    print("graphify: " + (shutil.which("graphify") or "NOT installed (run `skillforge graphify setup`)"))
+    hooks = root / ".git/hooks/post-commit"
+    print("hooks:    " + ("installed" if hooks.exists() and "graphify" in hooks.read_text(errors="ignore").lower()
+                          else "not installed (run `skillforge graphify hooks`)"))
+    out = subprocess.run([sys.executable, str(script), "."], cwd=root, capture_output=True, text=True)
+    for line in out.stdout.splitlines():
+        if line.startswith(("Graphify graph", "Feature docs")):
+            print(line)
+    return out.returncode
+
 
 
 def main(argv=None):
@@ -599,6 +927,9 @@ def main(argv=None):
     p.add_argument("--tools", default="claude,copilot")
     p.add_argument("--profiles", default="auto", help="auto (detect), none, or e.g. java,python,angular")
     p.add_argument("--skills-location", default="auto", choices=["auto", "claude", "github"])
+    p.add_argument("--graphify", action="store_true",
+                   help="also install Graphify, connect it and add git refresh hooks")
+    p.add_argument("--features-dir", default=FEATURES_DIR, help=f"where feature folders live (default {FEATURES_DIR})")
     p.add_argument("--force", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(fn=cmd_init)
@@ -638,9 +969,27 @@ def main(argv=None):
     p.add_argument("args", nargs=argparse.REMAINDER)
     p.set_defaults(fn=cmd_run)
 
-    p = sub.add_parser("new-spec", help="start a spec-driven feature: specs/NNN-<slug>/")
-    p.add_argument("title")
-    p.set_defaults(fn=cmd_new_spec)
+    for cmd in ("new-feature", "new-spec"):
+        p = sub.add_parser(cmd, help="start a spec-driven feature: <features>/NNN-<slug>/"
+                           + (" (alias of new-feature)" if cmd == "new-spec" else ""))
+        p.add_argument("title")
+        p.add_argument("--source", action="append", help="issue/ticket URL (repeatable)")
+        p.set_defaults(fn=cmd_new_feature)
+
+    p = sub.add_parser("graphify", help="install Graphify, connect it to Copilot/Claude, build the "
+                                        "code graph, keep it fresh with git hooks")
+    p.add_argument("action", choices=["setup", "build", "hooks", "status"],
+                   help="setup = install + connect + hooks; build = code graph (no model); "
+                        "hooks = (re)install refresh hooks; status = graph and feature-doc freshness")
+    p.add_argument("path", nargs="?", default=".", help="folder to build (build only)")
+    p.add_argument("--no-hooks", action="store_true", help="setup without git hooks")
+    p.add_argument("--no-checkout", action="store_true", help="hooks: skip rebuild on branch switch")
+    p.add_argument("--remove", action="store_true", help="hooks: remove them")
+    p.set_defaults(fn=cmd_graphify)
+
+    p = sub.add_parser("migrate-layout", help="move specs/ and per-feature docs into <features>/NNN-<slug>/")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(fn=cmd_migrate_layout)
 
     a = ap.parse_args(argv)
     return a.fn(a)

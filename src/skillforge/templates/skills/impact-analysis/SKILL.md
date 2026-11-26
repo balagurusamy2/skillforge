@@ -38,10 +38,15 @@ Limits to state in the report: method matching is by name (overloads with the sa
   - over ~10 min → rebuild only on `main` (e.g. nightly or after pulling main) and rely on `changes.py` for branch work
 
 ## Step 0 — Make sure the graph is fresh
-- If `graphify-out/` is missing, build it: `/graphify .` (code only is fine). Keep `graphify-out/` in `.gitignore` — it is a local cache, rebuilt per checkout.
+- If Graphify isn't installed, suggest `skillforge graphify setup` (installs it, connects it to Copilot/Claude, adds the refresh hooks).
+- If `graphify-out/` is missing, build it: `skillforge graphify build` (code only, no model) or `/graphify .` in chat. Keep `graphify-out/` in `.gitignore` — it is a local cache, rebuilt per checkout.
 - `detect_stack.py` (Step 1) reports the graph and compiled Java classes as **stale** if they are older than the last commit, pull, rebase, branch switch or local edit. Rebuild before tracing; never analyse a stale graph.
-- To keep it fresh automatically: `graphify hook install` (runs after commits), then `python3 <skill>/scripts/refresh_hooks.py` (adds the same rebuild after `git pull`, rebase and branch switch). `git fetch` alone changes no files and needs nothing.
+- To keep it fresh automatically: `skillforge graphify hooks` (= `graphify hook install` + `python3 <skill>/scripts/refresh_hooks.py`: rebuild after commit, `git pull`, rebase and branch switch). `git fetch` alone changes no files and needs nothing.
 - The tracers (`depgraph.py`, `cochange.py`) keep no index; they always read the current checkout. Only rebuild Java classes before using jdeps.
+- **Feature docs are not indexed automatically.** The commit hook re-parses code only (no LLM); Markdown in `{{FEATURES_DIR}}/` needs Graphify's semantic pass, which uses a model. That is a **manual choice** — the developer's, or yours when the question needs it:
+  - Update the docs part of the graph (`/graphify . --update`, which re-extracts only changed files) when `detect_stack.py` says *Feature docs: changed since the graph was built* **and** the question is about requirements (e.g. "which features does this touch?", "where is AC-2.1 implemented?"). Ask the user first if they haven't asked for it.
+  - Skip it for pure code questions — `changes.py` already lists the features whose `tasks.md`/`plan.md` name the changed files, without any model call.
+  - If the graph report shows no feature-doc nodes after an update, Graphify may be skipping the dot folder: run `/graphify {{FEATURES_DIR}} --update` once and say so in the report.
 - Read `graphify-out/GRAPH_REPORT.md` first: central (god) nodes and communities tell you which areas are risky.
 
 ## Step 1 — Detect the stack
@@ -78,7 +83,7 @@ python3 <skill>/scripts/cochange.py --target <path-substring> --months 24
 Files that often change together with the seed are hidden coupling — include them. Then list tests that cover the affected files (name match, imports, coverage report if present) and flag affected code with **no** tests.
 
 ## Step 6 — Report
-Write `docs/impact/<change-slug>.md` using `report-template.md`:
+Write the report with `report-template.md` to `{{FEATURES_DIR}}/NNN-<slug>/impact.md` when the change belongs to a feature folder, otherwise to `docs/impact/<change-slug>.md`:
 - Summary: risk level (High / Medium / Low) and why, in 3 lines
 - Seeds, then affected items by distance, each with file path and how it was found (graph / tracer / grep / history)
 - Mermaid diagram of seeds → depth-1 → depth-2 (cap at ~25 nodes)

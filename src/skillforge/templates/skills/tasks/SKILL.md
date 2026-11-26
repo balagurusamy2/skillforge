@@ -1,6 +1,6 @@
 ---
 name: tasks
-description: Break an approved plan into small, ordered, test-first tasks in specs/NNN-feature/tasks.md, each linked to acceptance criteria, files and a done condition. Step 3 of spec-driven development. Use after a plan is approved, or when asked to break work into tasks.
+description: Break an approved plan into small, ordered, test-first tasks in {{FEATURES_DIR}}/NNN-<slug>/tasks.md, each linked to acceptance criteria, files and a done condition. Step 3 of spec-driven development. Use after a plan is approved, or when asked to break work into tasks.
 ---
 # Tasks (step 3 of spec-driven development)
 
