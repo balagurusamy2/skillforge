@@ -1,0 +1,15 @@
+{
+  "change": "<feature title / spec id>",
+  "host_module": "<existing module it would live in, from the profile>",
+  "drivers": {
+    "new_capability":           {"value": null, "evidence": ""},
+    "own_data":                 {"value": null, "evidence": ""},
+    "different_nfr":            {"value": null, "evidence": ""},
+    "independent_release":      {"value": null, "evidence": ""},
+    "different_tech":           {"value": null, "evidence": ""},
+    "isolation_boundary":       {"value": null, "evidence": ""},
+    "mostly_reuses_existing":   {"value": null, "evidence": ""},
+    "new_external_integration": {"value": null, "evidence": ""}
+  },
+  "metrics": {"files_to_change": 0, "new_files": 0, "modules_touched": 0, "high_risk_dependents": 0}
+}

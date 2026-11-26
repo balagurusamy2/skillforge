@@ -1,0 +1,24 @@
+---
+name: plan
+description: Turn an approved spec into a technical plan in specs/NNN-feature/plan.md, covering approach, impact analysis of the existing code, files to change, data and API contracts, risks, a check against the engineering principles, and the test approach per acceptance criterion. Step 2 of spec-driven development. Use after a spec is approved, or when asked how to build a specified feature.
+---
+# Plan (step 2 of spec-driven development)
+
+Input: an **Approved** `specs/NNN-*/spec.md`. Refuse to plan if it still has `[NEEDS CLARIFICATION]` markers; list them instead.
+
+## Steps
+1. Read `spec.md`, `AGENTS.md` (*Engineering principles*, stack, build commands) and related ADRs in `docs/adr/`.
+2. **Impact analysis, planned-change mode.** Run the `impact-analysis` skill, Steps 0–5, using the spec's stories as the change request. Use its findings; don't plan from memory of the code.
+2b. **Architecture fit.** Run the `architecture-fit` skill: profile, answers file with evidence from the spec, `arch_fit.py` (pass `--plan` once *Files to change* is drafted). The level (L0 change in place → L3 new service/project) and the placement go in *Approach*. If it says PROVISIONAL, ask its questions before continuing. L2/L3 needs an ADR (`architecture-report`) and a new boundary rule in `.skillforge/architecture.json`.
+3. Fill `plan.md` (template in this skill):
+   - **Approach**: the design in a few paragraphs. If there is a real choice, give 2 options and pick one. Record significant choices as an ADR with the `architecture-report` skill.
+   - **Files to change**: every file you expect to touch or create, one per line in backticks, each with the AC IDs it serves. `spec-verify` compares this list with the real diff later, so be complete.
+   - **Contracts**: API (request/response, status codes), DB (tables, columns, migrations: expand, migrate, then contract), messages and config keys. Mark anything other teams consume.
+   - **Impact summary**: HIGH/MEDIUM items from impact analysis and how each is handled.
+   - **Principles check**: one row per principle in `AGENTS.md`: Pass, or a justified exception.
+   - **Test approach**: one row per AC and NFR: test level (unit, integration, contract, E2E) and test class or file name.
+   - **Risks and rollback.**
+4. Do not write code in this step.
+
+## Gate
+The user approves `plan.md` (Status: Approved). Then run `tasks`.

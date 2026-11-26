@@ -1,0 +1,127 @@
+# skillforge
+
+One package that installs your team's AI setup into any repo, for **Claude Code** and **GitHub Copilot** (VS Code, Visual Studio, CLI, cloud agent).
+
+## Install on Windows (PowerShell)
+```powershell
+# Option A: clone, then run the script (installs uv if missing, puts skillforge on PATH, checks python3)
+git clone https://github.com/<your-org>/skillforge; cd skillforge
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+
+# Option B: no clone, straight from GitHub (pin a tag with -Ref)
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/<your-org>/skillforge/main/scripts/install.ps1))) -Repo <your-org>/skillforge -Ref v0.3.0
+
+# Option C: plain uv
+uv tool install git+https://github.com/<your-org>/skillforge@v0.3.0
+
+# Set up a project (new or existing)
+.\scripts\init-project.ps1 -Path C:\work\my-app -Create -GitInit -Profiles java -Commit
+.\scripts\init-project.ps1 -Path C:\work\legacy-app -Fitness       # existing code: + architecture rules and baseline
+
+# Keep many projects current
+.\scripts\update-projects.ps1 -Root C:\work -Upgrade
+.\scripts\uninstall.ps1
+```
+`init-project` works even before the CLI is installed: it falls back to running Skillforge from the clone with your Python 3.10+ (offline, no build).
+macOS / Linux / WSL / Git Bash: `scripts/install.sh` and `scripts/init-project.sh` take the same options (`--repo`, `--ref`, `--path`, `--git-init`, `--fitness`, …).
+
+**`python3` on Windows:** skills call `python3`, which on Windows may open the Microsoft Store. Either turn off the *App execution aliases* for python/python3 and install Python, or run skill scripts with `skillforge run <skill>/<script>.py` (uses Skillforge's own Python). `AGENTS.md` tells the agents about this fallback.
+
+## Install / update
+```bash
+# install once per machine (from your org's Git repo)
+uv tool install git+https://github.com/<your-org>/skillforge
+
+# in a project: detects java / python / angular and installs the matching stack skills
+skillforge init                                   # = --tools claude,copilot --profiles auto
+git add -A && git commit -m "chore: add skillforge setup"
+
+# later: pull the new version, then re-sync each repo
+uv tool upgrade skillforge
+skillforge update            # keeps locally edited files, writes *.skillforge-new beside them
+skillforge status            # edited / missing files, unapproved or changed vendored skills
+skillforge list              # core, stack, team and vendored skills; agents; profiles
+skillforge new-spec "Reject duplicate orders"   # starts specs/001-reject-duplicate-orders/
+skillforge run impact-analysis/changes.py --base origin/main   # run any skill script, no python3 needed
+```
+
+Options for `init`: `--tools claude|copilot|claude,copilot`, `--profiles auto|none|java,python,angular`,
+`--skills-location auto|claude|github`.
+
+## Where files go
+| Path | Used by | Purpose |
+| --- | --- | --- |
+| `AGENTS.md` (root) | both (+ Cursor, Codex…) | Shared always-on rules and engineering principles |
+| `CLAUDE.md` (root) | Claude | Imports `@AGENTS.md` + Claude specifics |
+| `.github/copilot-instructions.md` | Copilot | Points to `AGENTS.md` + Copilot specifics |
+| `.github/instructions/*.instructions.md` / `.claude/rules/*.md` | Copilot / Claude | Language rules by file glob |
+| `.github/skills/*/SKILL.md` | Copilot | All skills |
+| `.claude/skills/*/SKILL.md` | Claude | Same skills (Claude Code reads only this folder) |
+| `.github/agents/*.agent.md` / `.claude/agents/*.md` | Copilot / Claude | orchestrator, architect, reviewer |
+| `.vscode/mcp.json` / `.mcp.json` | Copilot / Claude | MCP servers (GitHub, Context7, Playwright, Atlassian) |
+| `.claude/settings.json` | Claude | Deny rules + post-edit format hook |
+| `.skillforge/` | Skillforge | `config.json`, `lock.json`, `skills/` (team + vendored skills), `architecture.json` (fitness rules) |
+
+With both tools, every skill is written to `.github/skills` **and** `.claude/skills` (identical copies kept in sync by the lock file). VS Code then lists each skill twice on its Skills page. If that bothers you, use `--skills-location claude`: Copilot also reads `.claude/skills`, so one copy serves both.
+
+## Skills
+| Group | Skills |
+| --- | --- |
+| Spec-driven flow | `spec`, `plan`, `tasks`, `implement-task`, `spec-verify` |
+| Architecture | `architecture-fit` (L0–L3 placement + fitness functions), `architecture-report` (C4 + ADR), `codebase-analysis` |
+| Change safety | `impact-analysis` (Graphify + per-language tracers, local/branch diff, hooks) |
+| Quality and delivery | `test-strategy`, `code-review`, `security-review`, `deploy-checklist`, `implement-feature`, `requirements-analysis`, `viz-report` |
+| Stack: java | `spring-boot`, `spring-data-jpa`, `java-testing` |
+| Stack: python | `fastapi`, `sqlalchemy` (+ Django ORM notes), `python-testing` |
+| Stack: angular | `angular` |
+
+## Spec-driven development
+| Step | Skill (`/name`) | Output | Gate |
+| --- | --- | --- | --- |
+| 1 | `spec` | `specs/NNN-slug/spec.md`: `US-n`, `AC-n.m` (Gherkin), `NFR-n` | no `[NEEDS CLARIFICATION]`, Approved |
+| 2 | `plan` (runs `impact-analysis` + `architecture-fit`) | `plan.md`: fit level + placement, files to change, contracts, impact, principles, tests | Approved, no new fitness violations |
+| 3 | `tasks` | `tasks.md`: `T001 [P] … (AC-1.1)` in phases, test first | every AC and planned file covered |
+| 4 | `implement-task` (repeat) | code + tests named with AC IDs | tests green, no unplanned files |
+| 5 | `spec-verify` | AC → task → test matrix, scope check, fitness check | verdict PASS |
+
+Layout matches GitHub Spec Kit (`specs/NNN-feature/…`), so you can switch without moving files.
+
+## Architecture fit (requirement vs existing architecture)
+```bash
+S=.github/skills/architecture-fit/scripts       # or .claude/skills/...
+python3 $S/fitness.py init                      # propose .skillforge/architecture.json; review it
+python3 $S/fitness.py baseline                  # legacy code: accept today's violations
+python3 $S/arch_profile.py --out docs/architecture/profile.md
+python3 $S/arch_fit.py --answers docs/architecture/fit-x.json --profile docs/architecture/profile.json --plan specs/001-x/plan.md
+python3 $S/fitness.py check --base origin/main  # fails only on NEW violations
+python3 $S/fitness.py export archunit           # or import-linter / dependency-cruiser for the build
+```
+`arch_fit.py` gives **L0** change in place, **L1** new component, **L2** new module, or **L3** new service/project from 8 evidence-backed drivers, with fixed rules. It lists the unknown answers that would change the level, warns about cycles and hotspots, and states alternatives and consequences.
+
+## Team and external skills
+```bash
+skillforge new-skill acme-order-rules "Order validation rules for Acme. Use when changing order code."   # edit in .skillforge/skills/
+skillforge add github/awesome-copilot --skill java-springboot         # vendor from GitHub, pinned to a commit
+skillforge add https://github.com/o/r/tree/main/skills/x --ref v1.2   # or a tree URL / git URL / local path
+skillforge approve <name>      # after reviewing a skill that contains scripts or network/shell calls
+skillforge remove <name>
+```
+Vendored skills are copied into `.skillforge/skills/<name>/` with `SOURCE.json` (source, commit, file hashes). Skills with scripts or `curl`/`subprocess`/URLs are **not installed until approved**. `status` flags vendored skills that changed since approval. If your org allows it, `npx skills add …` (skills.sh) or `gh skill install …` also work, but they install unpinned and unreviewed.
+
+## Authoring Skillforge itself
+Everything lives in `src/skillforge/templates/` in one neutral format; `cli.py` renders it per tool.
+- Core skill: `templates/skills/<name>/SKILL.md` (+ scripts). Stack skill: `templates/stack/<profile>/<name>/SKILL.md`.
+- Agent: `templates/agents/<name>.md` (`name`, `description`, optional `claude_tools`, `copilot_tools`).
+- Profile rules: `templates/rules/<profile>.md` with `applyTo:` globs (comma-separated).
+- MCP server: `templates/mcp/servers.json` (secrets via env vars only).
+
+## Tests
+Run in Git Bash or WSL (needs `git` and `python3`):
+```bash
+bash tests/impact_scenarios.sh      # changes.py: signature / body / removed / new / field-only
+bash tests/sdd_scenario.sh          # spec -> plan -> tasks -> verify (GAPS then PASS)
+bash tests/arch_fit_scenarios.sh    # L0..L3 decisions, provisional questions, plan metrics
+```
+
+Release: bump `version` in `pyproject.toml` and `src/skillforge/__init__.py`, tag `vX.Y.Z`, push.
+Teams can pin: `uv tool install git+https://github.com/<org>/skillforge@v0.3.0`.
