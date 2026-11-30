@@ -91,11 +91,24 @@ Start a **fresh chat session per phase** to save 60%+ tokens:
 
 ## 3. Impact Assessment (Zero Flags Needed)
 
-> **Just type in Copilot, Claude Code, or OpenCode:**
+> **Just type any of these in Copilot, Claude Code, or OpenCode:**
 > ```text
+> # Interactive (AI checks your current branch & asks 3 quick questions once):
 > Do an impact assessment.
+>
+> # For a specific feature folder:
+> Do an impact assessment for feature 001-reject-duplicate-orders.
+>
+> # For a custom Markdown / requirements file:
+> Do an impact assessment for docs/requirements/billing-v2.md.
+>
+> # For a Jira / GitHub ticket against a specific base branch:
+> Do an impact assessment for JIRA-1042 against origin/develop.
+>
+> # For your current branch diff before opening a PR:
+> Do an impact assessment for my current branch before I open a PR.
 > ```
-> The AI automatically checks your current Git branch, asks 3 quick questions once (confirm branch, requirement source: Git diff / `.md` file / Jira / chat text, and optional `arch-advisor`/`sdlc-report`), then runs `skillforge preflight --json` and delivers the risk-rated assessment + solution.
+> The AI automatically checks your current Git branch, confirms any missing details once, runs `skillforge preflight --json`, auto-chains `arch-advisor` / `architecture-fit` only if needed, and delivers the risk-rated assessment + solution.
 
 ---
 
