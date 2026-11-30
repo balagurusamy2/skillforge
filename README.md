@@ -45,7 +45,7 @@ skillforge new-feature "Reject duplicate orders" --source <issue URL>   # .githu
 skillforge migrate-layout --dry-run   # older repos: move specs/ + docs/impact + fit-* into feature folders
 skillforge preflight --feature 001-reject-duplicate-orders --json   # 1-call stack + diff + fitness summary
 skillforge gate check spec 001-reject-duplicate-orders              # deterministic CI-ready gate check (spec|plan|verify)
-skillforge run impact-analysis/changes.py --base origin/main        # run any skill script, no python3 needed
+skillforge run <skill>/<script>.py [args]                           # run any skill script without python3 (for impact analysis, just ask AI: "Do an impact assessment")
 skillforge graphify setup    # install Graphify (uv), connect it to Copilot/Claude, add refresh hooks
 skillforge graphify build [--clean]   # code graph, local, no model;  `/graphify . --update` in chat adds feature docs
 skillforge graphify status   # installed? hooks? graph and feature docs fresh?
