@@ -1,6 +1,8 @@
 <div align="center">
 
-# ⚡ Skillforge
+<img src="assets/skillforge-logo.svg" alt="Skillforge Logo" width="96" height="96" />
+
+# Skillforge
 
 **Enterprise AI Engineering Setup for GitHub Copilot, Claude Code & OpenCode**
 
