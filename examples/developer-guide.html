@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skillforge Developer Cheatsheet — Copilot, Claude Code & OpenCode</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 2rem 1rem;
+    }
+    .container { max-width: 980px; margin: 0 auto; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.9rem; }
+    .subtitle { color: var(--muted); margin-bottom: 1.5rem; }
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.55rem 1.1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .tab-btn.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .card h2 { margin-top: 0; font-size: 1.2rem; display: flex; align-items: center; gap: 0.5rem; }
+    .badge {
+      font-size: 0.72rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      background: #0c4a6e;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .badge.green { background: #064e3b; color: var(--green); }
+    .badge.amber { background: #78350f; color: var(--amber); }
+    pre {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem 1rem;
+      overflow-x: auto;
+      position: relative;
+      font-size: 0.88rem;
+      margin: 0.6rem 0 0;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.25rem 0.6rem;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+    ul { padding-left: 1.2rem; margin: 0.4rem 0; }
+    code { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Skillforge Developer Cheatsheet</h1>
+    <p class="subtitle">Offline-ready Agile workflows, Architecture Evaluation, and Incremental SDLC Reports for GitHub Copilot, Claude Code &amp; OpenCode.</p>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" onclick="showTab('copilot', this)">GitHub Copilot</button>
+      <button class="tab-btn" onclick="showTab('claude', this)">Claude Code</button>
+      <button class="tab-btn" onclick="showTab('opencode', this)">OpenCode</button>
+    </div>
+
+    <div id="copilot" class="panel active">
+      <div class="card">
+        <h2>Setup for GitHub Copilot <span class="badge">Default: .github/skills</span></h2>
+        <pre><button class="copy-btn" onclick="copyCode(this)">Copy</button>skillforge init --tools copilot --profiles auto
+# Add MCP only when needed (keeps token usage low):
+skillforge init --tools copilot --mcp github</pre>
+      </div>
+    </div>
+
+    <div id="claude" class="panel">
+      <div class="card">
+        <h2>Setup for Claude Code <span class="badge">Reads .claude/skills</span></h2>
+        <pre><button class="copy-btn" onclick="copyCode(this)">Copy</button>skillforge init --tools claude --skills-location claude --profiles auto
+# Or support both Copilot &amp; Claude:
+skillforge init --tools claude,copilot --skills-location auto</pre>
+      </div>
+    </div>
+
+    <div id="opencode" class="panel">
+      <div class="card">
+        <h2>Setup for OpenCode <span class="badge">Reads AGENTS.md + .github/skills</span></h2>
+        <pre><button class="copy-btn" onclick="copyCode(this)">Copy</button>skillforge init --tools copilot --skills-location github --profiles auto
+# In OpenCode chat, reference any skill directly:
+# "Follow .github/skills/arch-advisor/SKILL.md for this task."</pre>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Lane 1: Bugfix <span class="badge green">~5k tokens</span></h2>
+        <pre><button class="copy-btn" onclick="copyCode(this)">Copy</button>Use Agile Lane 1 (Bugfix) for issue #412.
+1. Write a failing repro test first.
+2. Apply minimal fix.
+3. Run `skillforge run impact-analysis/changes.py --base origin/main` + quiet tests.
+4. Give a 3-line PR summary.</pre>
+      </div>
+
+      <div class="card">
+        <h2>Lane 2: Enhancement <span class="badge amber">1–3 pts</span></h2>
+        <pre><button class="copy-btn" onclick="copyCode(this)">Copy</button>Use Agile Lane 2 (Enhancement): Add pagination to GET /api/v1/orders.
+1. Draft compact `.github/features/002-pagination/feature.md` and wait for approval.
+2. Implement test-first, run `spec-verify`, and update `docs/sdlc/` incrementally.</pre>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Environment-Aware Architecture Eval (<code>arch-advisor</code>) <span class="badge">Any Tech Stack</span></h2>
+      <pre><button class="copy-btn" onclick="copyCode(this)">Copy</button>Run `arch-advisor` for our order service deployed on Google Cloud Run (0-20 instances) + Cloud SQL.
+Compare simple local cache vs Redis (Memorystore) for consistency, latency, cold starts, and cost.
+Recommend the industry-standard pattern and state what trigger would change the decision.</pre>
+    </div>
+
+    <div class="card">
+      <h2>Incremental SDLC Report Generator (<code>sdlc-report</code>) <span class="badge green">HLD / LLD / Schema / Seq / Dev Guide</span></h2>
+      <pre><button class="copy-btn" onclick="copyCode(this)">Copy</button># First-time baseline:
+Run `sdlc-report` in full baseline mode to generate `docs/sdlc/` (01-hld, 02-lld, 03-schema-design, 04-sequences, 05-developer-guide).
+
+# After any feature / enhancement / bugfix (low token cost):
+Run `sdlc-report` in incremental mode for `skillforge run impact-analysis/changes.py --base origin/main`.
+Update only affected sections and append to the Incremental Change Log.</pre>
+    </div>
+  </div>
+
+  <script>
+    function showTab(id, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      btn.classList.add('active');
+    }
+    function copyCode(btn) {
+      const text = btn.parentElement.innerText.replace(/^Copy\n?/, '').trim();
+      navigator.clipboard.writeText(text).then(() => {
+        btn.textContent = 'Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 1500);
+      });
+    }
+  </script>
+</body>
+</html>

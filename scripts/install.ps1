@@ -8,7 +8,7 @@
     -Repo     GitHub owner/repo (with optional -Ref branch/tag/commit)
     (none)    the Skillforge clone this script lives in
 
-  Steps: check/install uv -> check git -> uv tool install --force -> put uv's tool folder on PATH
+  Steps: check/install uv -> check git -> uv tool install --force --reinstall -> put uv's tool folder on PATH
   -> verify `skillforge --version` -> check python3 (used by skill scripts) and explain fixes.
   Works in Windows PowerShell 5.1 and PowerShell 7.
 
@@ -105,8 +105,9 @@ else {
 }
 
 # ---------------------------------------------------------------- 4. install
-Write-Step 'Install Skillforge (uv tool install --force)'
-uv tool install --force $Source
+Write-Step 'Install Skillforge (uv tool install --force --reinstall)'
+# --reinstall: rebuild even when the version number didn't change (local edits, same branch)
+uv tool install --force --reinstall $Source
 if ($LASTEXITCODE -ne 0) { Stop-Install 'uv tool install failed (see output above). Behind a proxy? Set HTTPS_PROXY, and UV_SYSTEM_CERTS=1 if your company uses its own certificates.' }
 
 # make sure uv's tool bin folder is on PATH (this session and future ones)

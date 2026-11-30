@@ -32,7 +32,7 @@ if ($Upgrade) {
     if (-not $Source -and $PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot '..\pyproject.toml'))) {
         $Source = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
     }
-    if ($Source) { uv tool install --force $Source } else { uv tool upgrade skillforge }
+    if ($Source) { uv tool install --force --reinstall $Source } else { uv tool upgrade skillforge }
     if ($LASTEXITCODE -ne 0) { Write-Host 'upgrade failed' -ForegroundColor Red; exit 1 }
 }
 if (-not (Test-Cmd 'skillforge')) { Write-Host 'skillforge not found: run scripts\install.ps1' -ForegroundColor Red; exit 1 }

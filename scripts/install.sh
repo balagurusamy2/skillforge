@@ -48,7 +48,7 @@ elif [[ "$SOURCE" == git+* ]]; then die "git is required to install from a git U
 else warn "git not found: skillforge add, impact analysis and spec-verify need it"; fi
 
 step "Install Skillforge"
-uv tool install --force "$SOURCE" || die "uv tool install failed (proxy? set HTTPS_PROXY, and UV_SYSTEM_CERTS=1 for company certificates)"
+uv tool install --force --reinstall "$SOURCE" || die "uv tool install failed (proxy? set HTTPS_PROXY, and UV_SYSTEM_CERTS=1 for company certificates)"
 uv tool update-shell >/dev/null 2>&1 || true
 bin="$(uv tool dir --bin 2>/dev/null || echo "$HOME/.local/bin")"
 case ":$PATH:" in *":$bin:"*) ;; *) export PATH="$bin:$PATH" ;; esac

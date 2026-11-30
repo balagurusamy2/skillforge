@@ -12,7 +12,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/<your-org>/skillforge/main/scripts/install.ps1))) -Repo <your-org>/skillforge -Ref v0.3.0
 
 # Option C: plain uv
-uv tool install git+https://github.com/<your-org>/skillforge@v0.4.0
+uv tool install git+https://github.com/<your-org>/skillforge@v0.4.1
 
 # Set up a project (new or existing)
 .\scripts\init-project.ps1 -Path C:\work\my-app -Create -GitInit -Profiles java -Commit
@@ -43,14 +43,20 @@ skillforge status            # edited / missing files, unapproved or changed ven
 skillforge list              # core, stack, team and vendored skills; agents; profiles
 skillforge new-feature "Reject duplicate orders" --source <issue URL>   # .github/features/001-reject-duplicate-orders/
 skillforge migrate-layout --dry-run   # older repos: move specs/ + docs/impact + fit-* into feature folders
-skillforge run impact-analysis/changes.py --base origin/main   # run any skill script, no python3 needed
+skillforge preflight --feature 001-reject-duplicate-orders --json   # 1-call stack + diff + fitness summary
+skillforge gate check spec 001-reject-duplicate-orders              # deterministic CI-ready gate check (spec|plan|verify)
+skillforge run impact-analysis/changes.py --base origin/main        # run any skill script, no python3 needed
 skillforge graphify setup    # install Graphify (uv), connect it to Copilot/Claude, add refresh hooks
-skillforge graphify build    # code graph, local, no model;  `/graphify . --update` in chat adds feature docs
+skillforge graphify build [--clean]   # code graph, local, no model;  `/graphify . --update` in chat adds feature docs
 skillforge graphify status   # installed? hooks? graph and feature docs fresh?
+# setup also writes .graphifyignore (skills/agents/tool config out, feature docs in) and keeps
+# the graph rules in AGENTS.md → 'Code graph', so Copilot and Claude both know when to query it
 ```
 
 Options for `init`: `--tools claude|copilot|claude,copilot`, `--profiles auto|none|java,python,angular`,
-`--skills-location auto|claude|github`, `--features-dir .github/features` (default), `--graphify` (also run `graphify setup`).
+`--skills-location github|claude|auto` (default `github` → `.github/skills`), `--mcp none|all|github,atlassian,...` (default `none`, opt-in), `--features-dir .github/features` (default), `--graphify` (also run `graphify setup`).
+
+Developer quick-start & copy-paste prompts for GitHub Copilot, Claude Code, and OpenCode: see `examples/USAGE.md` and `examples/developer-guide.html`.
 
 ## Where files go
 | Path | Used by | Purpose |
@@ -74,9 +80,9 @@ With both tools, every skill is written to `.github/skills` **and** `.claude/ski
 | Group | Skills |
 | --- | --- |
 | Spec-driven flow | `spec`, `plan`, `tasks`, `implement-task`, `spec-verify` |
-| Architecture | `architecture-fit` (L0–L3 placement + fitness functions), `architecture-report` (C4 + ADR), `codebase-analysis` |
+| Architecture | `architecture-fit` (L0–L3 placement + fitness functions), `arch-advisor` (env-aware cloud/cache/DB/queue standards), `architecture-report` (C4 + ADR), `codebase-analysis` |
 | Change safety | `impact-analysis` (Graphify + per-language tracers, local/branch diff, hooks) |
-| Quality and delivery | `test-strategy`, `code-review`, `security-review`, `deploy-checklist`, `implement-feature`, `requirements-analysis`, `viz-report` |
+| Quality and delivery | `sdlc-report` (incremental HLD, LLD, Schema, Sequences, Dev Guide in `docs/sdlc/`), `test-strategy`, `code-review`, `security-review`, `deploy-checklist`, `implement-feature`, `requirements-analysis`, `viz-report` |
 | Stack: java | `spring-boot`, `spring-data-jpa`, `java-testing` |
 | Stack: python | `fastapi`, `sqlalchemy` (+ Django ORM notes), `python-testing` |
 | Stack: angular | `angular` |
@@ -134,4 +140,4 @@ bash tests/migrate_scenario.sh      # old specs/ + docs -> .github/features/, li
 ```
 
 Release: bump `version` in `pyproject.toml` and `src/skillforge/__init__.py`, tag `vX.Y.Z`, push.
-Teams can pin: `uv tool install git+https://github.com/<org>/skillforge@v0.4.0`.
+Teams can pin: `uv tool install git+https://github.com/<org>/skillforge@v0.4.1`.

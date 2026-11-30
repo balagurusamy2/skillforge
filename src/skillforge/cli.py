@@ -123,14 +123,15 @@ def skill_sources(profiles: list[str], root: Path | None = None):
                 yield s.name, collect(s), f"vendor:{src.get('source', '?')}"
 
 
-def render(tools: list[str], profiles: list[str], location: str = "auto",
-           root: Path | None = None, features_dir: str = FEATURES_DIR) -> dict[str, str]:
+def render(tools: list[str], profiles: list[str], location: str = "github",
+           root: Path | None = None, features_dir: str = FEATURES_DIR,
+           mcp_servers: list[str] | None = None) -> dict[str, str]:
     """Return {relative_path: content} for everything Skillforge owns."""
-    out = _render(tools, profiles, location, root)
+    out = _render(tools, profiles, location, root, mcp_servers or [])
     return {k: v.replace("{{FEATURES_DIR}}", features_dir) for k, v in out.items()}
 
 
-def _render(tools, profiles, location, root) -> dict[str, str]:
+def _render(tools, profiles, location, root, mcp_servers: list[str]) -> dict[str, str]:
     out: dict[str, str] = {}
     sdirs = skill_dirs(tools, location)
     primary = sdirs[-1] if sdirs else ".claude/skills"   # path skills use to reach each other
@@ -180,12 +181,16 @@ def _render(tools, profiles, location, root) -> dict[str, str]:
                 gm["tools"] = meta["copilot_tools"]
             out[f".github/agents/{name}.agent.md"] = frontmatter(gm) + body
 
-    # 5. MCP servers: neutral list -> both config shapes.
-    servers = json.loads(read_tpl("mcp", "servers.json"))["servers"]
-    if "claude" in tools:
-        out[".mcp.json"] = json.dumps({"mcpServers": servers}, indent=2) + "\n"
-    if "copilot" in tools:
-        out[".vscode/mcp.json"] = json.dumps({"servers": servers}, indent=2) + "\n"
+    # 5. MCP servers: opt-in only (--mcp github,atlassian or --mcp all) to avoid token bloat.
+    all_servers = json.loads(read_tpl("mcp", "servers.json"))["servers"]
+    selected = all_servers if "all" in mcp_servers else {
+        k: v for k, v in all_servers.items() if k in mcp_servers
+    }
+    if selected:
+        if "claude" in tools:
+            out[".mcp.json"] = json.dumps({"mcpServers": selected}, indent=2) + "\n"
+        if "copilot" in tools:
+            out[".vscode/mcp.json"] = json.dumps({"servers": selected}, indent=2) + "\n"
 
     # 6. Claude hooks (format/test after edits). Copilot relies on CI instead.
     if "claude" in tools:
@@ -198,14 +203,15 @@ def load_json(path: Path, default):
     return json.loads(path.read_text()) if path.exists() else default
 
 
-def sync(root: Path, tools, profiles, force=False, dry=False, location="auto",
-         features_dir=FEATURES_DIR) -> int:
+def sync(root: Path, tools, profiles, force=False, dry=False, location="github",
+         features_dir=FEATURES_DIR, mcp_servers: list[str] | None = None) -> int:
+    mcp_servers = mcp_servers or []
     lock = load_json(root / LOCK, {"files": {}})
     old_hashes: dict = lock.get("files", {})
     new_hashes: dict = {}
     wrote = kept = 0
 
-    for rel, content in render(tools, profiles, location, root, features_dir).items():
+    for rel, content in render(tools, profiles, location, root, features_dir, mcp_servers).items():
         dest = root / rel
         new_hashes[rel] = sha(content)
         if dest.exists():
@@ -241,11 +247,13 @@ def sync(root: Path, tools, profiles, force=False, dry=False, location="auto",
 
     if not dry:
         (root / STATE_DIR).mkdir(exist_ok=True)
+        for std_dir in (features_dir, "docs/architecture", "docs/adr", "docs/sdlc"):
+            (root / std_dir).mkdir(parents=True, exist_ok=True)
         (root / LOCK).write_text(json.dumps(
             {"version": __version__, "files": new_hashes}, indent=2) + "\n")
         (root / CONFIG).write_text(json.dumps(
             {"tools": tools, "profiles": profiles, "skills_location": location,
-             "features_dir": features_dir}, indent=2) + "\n")
+             "features_dir": features_dir, "mcp": mcp_servers}, indent=2) + "\n")
     print(f"\n{'[dry-run] ' if dry else ''}{wrote} written, {kept} kept "
           f"(skillforge {__version__})")
     return 0
@@ -290,14 +298,15 @@ def need_cfg(root: Path) -> dict:
     cfg = load_json(root / CONFIG, None)
     if not cfg:
         sys.exit("no .skillforge/config.json here — run `skillforge init` first")
-    cfg.setdefault("skills_location", "auto")
+    cfg.setdefault("skills_location", "github")
     cfg.setdefault("features_dir", FEATURES_DIR)
+    cfg.setdefault("mcp", [])
     return cfg
 
 
 def resync(root: Path, cfg: dict, force=False, dry=False) -> int:
     return sync(root, cfg["tools"], cfg["profiles"], force, dry, cfg["skills_location"],
-                cfg["features_dir"])
+                cfg["features_dir"], cfg.get("mcp", []))
 
 
 def cmd_init(a):
@@ -323,9 +332,17 @@ def cmd_init(a):
     if len(dirs) > 1:
         print("note: VS Code lists a skill once per folder, so each skill shows twice in "
               "Copilot's Skills page. Use --skills-location claude for a single copy.")
+    mcp_servers = [] if a.mcp == "none" else csv(a.mcp)
+    avail_mcp = set(json.loads(read_tpl("mcp", "servers.json"))["servers"])
+    if "all" not in mcp_servers:
+        bad_mcp = set(mcp_servers) - avail_mcp
+        if bad_mcp:
+            sys.exit(f"unknown MCP server(s) {', '.join(sorted(bad_mcp))}; available: "
+                     f"{', '.join(sorted(avail_mcp))}, all, none")
     print(f"features -> {a.features_dir}/NNN-<slug>/")
+    print(f"mcp      -> {', '.join(mcp_servers) or 'none (opt-in via --mcp)'}")
     rc = sync(root, tools, profiles, a.force, a.dry_run, a.skills_location,
-              a.features_dir.strip("/"))
+              a.features_dir.strip("/"), mcp_servers)
     if rc == 0 and a.graphify and not a.dry_run:
         print("\nGraphify:")
         if graphify_setup(root, tools) == 0:
@@ -831,6 +848,44 @@ def ensure_gitignore(root: Path, line: str):
         print(f"  .gitignore: added {line}")
 
 
+GRAPHIFYIGNORE = """# Managed by skillforge: keep tool files out of the code graph (every skill exists twice,
+# in .claude/skills and .github/skills, and would double the graph). Feature docs stay in.
+.claude/
+.github/skills/
+.github/agents/
+.github/instructions/
+.github/copilot-instructions.md
+.skillforge/
+.vscode/
+.mcp.json
+AGENTS.md
+CLAUDE.md
+graphify-out/
+.venv/
+node_modules/
+# machine-readable twins of Markdown reports: the .md already carries the meaning,
+# and every extra doc costs a model call in `/graphify --update`
+.github/features/*/arch-fit.json
+docs/architecture/*.json
+"""
+
+
+def strip_graphify_block(root: Path):
+    """`graphify vscode install` / `graphify install` append a '## graphify' section to the
+    instruction files. Skillforge owns those files and AGENTS.md already carries the graph rules,
+    so take the block out again (otherwise `skillforge update` sees an edited file)."""
+    for rel in (".github/copilot-instructions.md", "CLAUDE.md"):
+        f = root / rel
+        if not f.exists():
+            continue
+        text = f.read_text(encoding="utf-8")
+        m = re.search(r"\n+## graphify\b.*?(?=\n## |\Z)", text, re.S | re.I)
+        if m:
+            f.write_text(text[:m.start()].rstrip("\n") + "\n" + text[m.end():].lstrip("\n"),
+                         encoding="utf-8")
+            print(f"  {rel}: moved graphify's section out (AGENTS.md → 'Code graph' has the rules)")
+
+
 def graphify_setup(root: Path, tools: list[str]) -> int:
     if not shutil.which("graphify"):
         if not shutil.which("uv"):
@@ -851,7 +906,12 @@ def graphify_setup(root: Path, tools: list[str]) -> int:
         sh(["graphify", "vscode", "install"], cwd=root)
     if "claude" in tools:
         sh(["graphify", "install"], cwd=root)
+    strip_graphify_block(root)
     ensure_gitignore(root, "graphify-out/")
+    gi = root / ".graphifyignore"
+    if not gi.exists():
+        gi.write_text(GRAPHIFYIGNORE, encoding="utf-8")
+        print("  .graphifyignore: excludes skills, agents and tool config (edit to taste)")
     return 0
 
 
@@ -893,6 +953,9 @@ def cmd_graphify(a):
     if a.action == "build":
         if not shutil.which("graphify"):
             sys.exit("graphify not installed: run `skillforge graphify setup`")
+        if a.clean and (root / "graphify-out").is_dir():
+            shutil.rmtree(root / "graphify-out", ignore_errors=True)
+            print("  removed graphify-out/ (full rebuild)")
         rc = sh(["graphify", "extract", a.path, "--code-only"], cwd=root)
         if rc != 0:
             print("  extract failed; trying `graphify update`")
@@ -917,6 +980,132 @@ def cmd_graphify(a):
 
 
 
+def _run_py(script: Path, args: list[str], cwd: Path) -> tuple[int, str]:
+    p = subprocess.run([sys.executable, str(script), *args], cwd=cwd, capture_output=True, text=True)
+    out = (p.stdout or "") + (("\n" + p.stderr) if p.stderr else "")
+    return p.returncode, out.strip()
+
+
+def _resolve_feature_dir(root: Path, slug_or_path: str) -> Path:
+    p = Path(slug_or_path)
+    if p.is_dir():
+        return p
+    fdir = root / features_dir(root) / slug_or_path
+    if fdir.is_dir():
+        return fdir
+    return root / slug_or_path
+
+
+def cmd_preflight(a):
+    root = Path.cwd()
+    cfg = load_json(root / CONFIG, {}) or {}
+    result: dict = {
+        "profiles": cfg.get("profiles") or detect_profiles(root),
+        "features_dir": features_dir(root),
+    }
+    if a.feature:
+        fdir = _resolve_feature_dir(root, a.feature)
+        result["feature"] = {
+            "path": fdir.relative_to(root).as_posix() if fdir.is_relative_to(root) else str(fdir),
+            "exists": fdir.is_dir(),
+            "files": sorted(f.name for f in fdir.iterdir() if f.is_file()) if fdir.is_dir() else [],
+        }
+
+    ds = skill_script(root, "impact-analysis/scripts/detect_stack.py")
+    if ds:
+        rc, out = _run_py(ds, ["."], root)
+        lines = [ln.strip() for ln in out.splitlines() if ln.strip()][:15]
+        result["stack_scan"] = {"ok": rc == 0, "summary": lines}
+
+    ch = skill_script(root, "impact-analysis/scripts/changes.py")
+    if ch and (root / ".git").exists():
+        cargs = ["--base", a.base] if a.base else []
+        rc, out = _run_py(ch, cargs, root)
+        lines = [ln for ln in out.splitlines() if ln.strip()][:25]
+        result["changes"] = {"ok": rc == 0, "summary": lines}
+
+    fit = skill_script(root, "architecture-fit/scripts/fitness.py")
+    if fit and (root / STATE_DIR / "architecture.json").exists():
+        fargs = ["check", *(["--base", a.base] if a.base else [])]
+        rc, out = _run_py(fit, fargs, root)
+        lines = [ln for ln in out.splitlines() if ln.strip()][:15]
+        result["fitness"] = {"ok": rc == 0, "summary": lines}
+
+    if a.json:
+        print(json.dumps(result, indent=2))
+    else:
+        print(f"profiles: {', '.join(result['profiles']) or 'none'}")
+        if "feature" in result:
+            f = result["feature"]
+            print(f"feature:  {f['path']} ({', '.join(f['files']) or 'missing'})")
+        for key in ("stack_scan", "changes", "fitness"):
+            if key in result:
+                status = "OK" if result[key]["ok"] else "WARN"
+                print(f"\n[{key}: {status}]")
+                for ln in result[key]["summary"]:
+                    print("  " + ln)
+    return 0
+
+
+def cmd_gate(a):
+    root = Path.cwd()
+    fdir = _resolve_feature_dir(root, a.feature)
+    if not fdir.is_dir():
+        print(f"GATE FAIL ({a.phase}): feature folder not found: {fdir}")
+        return 1
+
+    errors: list[str] = []
+    approved_re = re.compile(r"(?im)^[-*]?\s*\*?\*?status\*?\*?\s*:\s*approved\b")
+
+    if a.phase == "spec":
+        spec = fdir / "spec.md"
+        if not spec.exists():
+            errors.append("spec.md is missing")
+        else:
+            txt = spec.read_text(encoding="utf-8")
+            if "[NEEDS CLARIFICATION" in txt:
+                errors.append("spec.md still contains [NEEDS CLARIFICATION] markers")
+            if not re.search(r"\bAC-\d+\.\d+\b", txt):
+                errors.append("spec.md has no numbered acceptance criteria (AC-n.m)")
+            if not approved_re.search(txt):
+                errors.append("spec.md is not marked 'Status: Approved'")
+
+    elif a.phase == "plan":
+        plan = fdir / "plan.md"
+        if not plan.exists():
+            errors.append("plan.md is missing")
+        else:
+            txt = plan.read_text(encoding="utf-8")
+            if not approved_re.search(txt):
+                errors.append("plan.md is not marked 'Status: Approved'")
+            if not re.search(r"(?im)^#+\s*files to change\b", txt):
+                errors.append("plan.md is missing a 'Files to change' section")
+        fit = skill_script(root, "architecture-fit/scripts/fitness.py")
+        if fit and (root / STATE_DIR / "architecture.json").exists():
+            rc, out = _run_py(fit, ["check"], root)
+            if rc != 0:
+                errors.append(f"fitness.py check failed:\n{out}")
+
+    elif a.phase == "verify":
+        sv = skill_script(root, "spec-verify/scripts/spec_verify.py")
+        if not sv:
+            errors.append("spec-verify/scripts/spec_verify.py not installed")
+        else:
+            rc, out = _run_py(sv, [str(fdir)], root)
+            if out:
+                print(out)
+            if rc != 0:
+                errors.append("spec_verify.py reported GAPS or unplanned changes")
+
+    if errors:
+        print(f"GATE FAIL ({a.phase}) for {fdir.name}:")
+        for e in errors:
+            print(f"  - {e}")
+        return 1
+    print(f"GATE PASS ({a.phase}) for {fdir.name}")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="skillforge", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -926,7 +1115,10 @@ def main(argv=None):
     p = sub.add_parser("init", help="install Skillforge into this repo")
     p.add_argument("--tools", default="claude,copilot")
     p.add_argument("--profiles", default="auto", help="auto (detect), none, or e.g. java,python,angular")
-    p.add_argument("--skills-location", default="auto", choices=["auto", "claude", "github"])
+    p.add_argument("--skills-location", default="github", choices=["auto", "claude", "github"],
+                   help="where skills live (default: github -> .github/skills)")
+    p.add_argument("--mcp", default="none",
+                   help="opt-in MCP servers: none (default), all, or comma list e.g. github,atlassian")
     p.add_argument("--graphify", action="store_true",
                    help="also install Graphify, connect it and add git refresh hooks")
     p.add_argument("--features-dir", default=FEATURES_DIR, help=f"where feature folders live (default {FEATURES_DIR})")
@@ -985,11 +1177,24 @@ def main(argv=None):
     p.add_argument("--no-hooks", action="store_true", help="setup without git hooks")
     p.add_argument("--no-checkout", action="store_true", help="hooks: skip rebuild on branch switch")
     p.add_argument("--remove", action="store_true", help="hooks: remove them")
+    p.add_argument("--clean", action="store_true", help="build: delete graphify-out/ first (full rebuild)")
     p.set_defaults(fn=cmd_graphify)
 
     p = sub.add_parser("migrate-layout", help="move specs/ and per-feature docs into <features>/NNN-<slug>/")
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(fn=cmd_migrate_layout)
+
+    p = sub.add_parser("preflight", help="run stack, impact, and fitness checks in one compact call")
+    p.add_argument("--feature", help="feature slug (e.g. 001-reject-duplicate-orders) or path")
+    p.add_argument("--base", help="git base ref for diff/fitness checks (e.g. origin/main)")
+    p.add_argument("--json", action="store_true", help="emit compact JSON for AI agents")
+    p.set_defaults(fn=cmd_preflight)
+
+    p = sub.add_parser("gate", help="deterministically verify an SDD phase gate (CI-ready exit code)")
+    p.add_argument("action", choices=["check"])
+    p.add_argument("phase", choices=["spec", "plan", "verify"])
+    p.add_argument("feature", help="feature slug (e.g. 001-reject-duplicate-orders) or path")
+    p.set_defaults(fn=cmd_gate)
 
     a = ap.parse_args(argv)
     return a.fn(a)

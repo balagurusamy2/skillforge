@@ -11,6 +11,7 @@ cat > "$R/graphify.fake" <<EOF
 #!/bin/bash
 echo "graphify \$*" >> "$LOG"
 case "\$1 \$2" in
+  "vscode install") printf '\n## graphify\n\nUse graphify query first.\n' >> .github/copilot-instructions.md ;;
   "hook install") printf '#!/bin/sh\n# graphify-hook-start\ngraphify update . --code-only\n# graphify-hook-end\n' > .git/hooks/post-commit; chmod +x .git/hooks/post-commit ;;
   "extract "*) mkdir -p graphify-out && echo '{}' > graphify-out/graph.json && echo "# report" > graphify-out/GRAPH_REPORT.md ;;
 esac
@@ -33,6 +34,9 @@ echo; echo "== calls"; cat "$LOG"
 grep -q "graphify-out/" .gitignore && echo ".gitignore has graphify-out/"
 grep -c "skillforge" .git/hooks/post-merge >/dev/null && echo "post-merge hook installed"
 
-echo; echo "== build (code only)"; $SF graphify build | tail -2
+$SF status | tail -1
+test -f .graphifyignore && echo ".graphifyignore written" && grep -c "skills" .graphifyignore
+grep -q "## Code graph" AGENTS.md && echo "AGENTS.md has Code graph rules"
+echo; echo "== build (code only)"; $SF graphify build --clean | tail -2
 echo; echo "== status"; $SF new-feature "Login" >/dev/null; sleep 1; touch .github/features/001-login/spec.md; $SF graphify status
 echo; echo "== setup again is idempotent"; $SF graphify setup --no-hooks | grep -E "found|next"

@@ -7,8 +7,8 @@ description: Turn an approved spec into a technical plan in {{FEATURES_DIR}}/NNN
 Input: an **Approved** `{{FEATURES_DIR}}/NNN-*/spec.md`. Refuse to plan if it still has `[NEEDS CLARIFICATION]` markers; list them instead.
 
 ## Steps
-1. Read `spec.md`, `AGENTS.md` (*Engineering principles*, stack, build commands) and related ADRs in `docs/adr/`.
-2. **Impact analysis, planned-change mode.** Run the `impact-analysis` skill, Steps 0–5, using the spec's stories as the change request. Use its findings; don't plan from memory of the code.
+1. Run `skillforge gate check spec <feature-slug>` and `skillforge preflight --feature <feature-slug> --json` first (single-call stack, impact, and fitness summary). Read `spec.md`, `AGENTS.md`, and related ADRs in `docs/adr/`.
+2. **Impact analysis & Architecture eval.** Use the `preflight` output; run deeper `impact-analysis` or `arch-advisor` only if `preflight` flags HIGH-risk dependents or infra/caching/scaling choices.
 2b. **Architecture fit.** Run the `architecture-fit` skill: profile, answers file with evidence from the spec, `arch_fit.py` (pass `--plan` once *Files to change* is drafted). The level (L0 change in place → L3 new service/project) and the placement go in *Approach*. If it says PROVISIONAL, ask its questions before continuing. L2/L3 needs an ADR (`architecture-report`) and a new boundary rule in `.skillforge/architecture.json`.
 3. Fill `plan.md` (template in this skill):
    - **Approach**: the design in a few paragraphs. If there is a real choice, give 2 options and pick one. Record significant choices as an ADR with the `architecture-report` skill.

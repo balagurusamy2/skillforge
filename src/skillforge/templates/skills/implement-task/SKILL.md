@@ -14,7 +14,7 @@ Input: Approved `spec.md`, `plan.md` and `tasks.md`. Work **one task at a time**
    - TS/JS: `it('AC-1.2 rejects duplicate order', ...)`
 3. **Implement** the smallest change that makes the task's tests pass. Follow the language rules (`.claude/rules/` or `.github/instructions/`).
 4. **Verify:** run the full build and test suite (commands in `AGENTS.md`). Never tick a task with failing tests.
-5. **Stay inside the plan:** run `python3 .claude/skills/impact-analysis/scripts/changes.py --base <base-branch>`.
+5. **Stay inside the plan:** run `skillforge run impact-analysis/changes.py --base <base-branch>`.
    - A file you changed that isn't in the plan's *Files to change* → stop. Either revert it, or add it to `plan.md` with a reason and tell the user.
    - New HIGH-risk dependents that weren't in the plan's *Impact summary* → stop and tell the user before continuing.
 6. **Stay inside the spec:** if the code needs behaviour the spec doesn't describe, don't invent it. Stop, propose a spec change (new AC ID), and continue only after the user agrees.

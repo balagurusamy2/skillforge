@@ -31,6 +31,13 @@
 ## Running skill scripts
 Skills call helper scripts as `python3 <skills-dir>/<skill>/scripts/<script>.py`. If `python3` isn't available (common on Windows, where it can open the Microsoft Store), run the same script with `skillforge run <skill>/<script>.py <args>` (e.g. `skillforge run impact-analysis/changes.py --base origin/main`), or with `python` / `py -3`.
 
+## Code graph (Graphify) — use it before reading many files
+Only when `graphify-out/graph.json` exists (`skillforge graphify status` shows whether it is fresh):
+- **Structure questions** ("where is…", "what calls…", "how does X reach Y", "add/modify a component"): run `graphify query "<question>"`, `graphify path "<A>" "<B>"` or `graphify explain "<concept>"` in the terminal first, then open only the files it points to. Confirm anything you will change in the source.
+- **Requirement questions** ("which feature covers…", "where is AC-2.1 implemented", "what did we agree about…"): start from `{{FEATURES_DIR}}/README.md` and the feature's folder (`feature.md` first). The graph contains feature docs only after a semantic update; if status says *Feature docs changed since the graph was built*, read the Markdown directly, or ask the user before running `/graphify . --update` (it uses the chat model).
+- **Before changing code:** use the `impact-analysis` skill; its `changes.py` also lists which features' plans name the changed files.
+- Graph missing or stale: `skillforge graphify build` (code only, no model). Never edit `graphify-out/`.
+
 ## Definition of done
 - Builds clean, tests green, lint/format clean
 - New behaviour covered by tests; no reduction in coverage
