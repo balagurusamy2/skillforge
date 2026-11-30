@@ -16,7 +16,7 @@ Maintain living, **incremental** SDLC documentation under `docs/sdlc/` so every 
 | `docs/sdlc/04-sequences.md` | **Sequence Diagrams**: Mermaid `sequenceDiagram` for critical user/system flows (happy path + failure/timeout/compensation path). |
 | `docs/sdlc/05-developer-guide.md` | **Developer Guide**: Prerequisites, local setup, env vars (no secrets), build/test/lint commands, debugging tips, and **Incremental Change Log** per feature/PR. |
 
-### 2. Deployable Static Developer & API Portal (`docs/<app-name>/`) — *when requested*
+### 2. Deployable Static Developer & API Portal (`docs/<app-name>/`) — *generated automatically*
 | File | Contents |
 | :--- | :--- |
 | `docs/<app-name>/openapi.yaml` | **OpenAPI 3.1 / Swagger spec** generated from actual controllers/routers & schemas (methods, paths, auth, request/response models, error codes, examples). |
