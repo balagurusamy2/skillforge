@@ -15,6 +15,7 @@ Maintain living, **incremental** SDLC documentation under `docs/sdlc/` so every 
 | `docs/sdlc/03-schema-design.md` | **Schema Design**: Mermaid `erDiagram`, tables/collections, primary/foreign keys, indexes, constraints, and migration strategy (expand → migrate → contract). |
 | `docs/sdlc/04-sequences.md` | **Sequence Diagrams**: Mermaid `sequenceDiagram` for critical user/system flows (happy path + failure/timeout/compensation path). |
 | `docs/sdlc/05-developer-guide.md` | **Developer Guide**: Prerequisites, local setup, env vars (no secrets), build/test/lint commands, debugging tips, and **Incremental Change Log** per feature/PR. |
+| `docs/sdlc/06-deployment-runbook.md` | **Deployment & Runbook**: Build/release steps (Docker, CI/CD, Cloud Run/K8s/VM), required env vars & secrets (names only), health/readiness probes, rollback procedure, SLOs/alerts, and common incident troubleshooting. |
 
 ### 2. Deployable Static Developer & API Portal (`docs/<app-name>/`) — *generated automatically*
 | File | Contents |
