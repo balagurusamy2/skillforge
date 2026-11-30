@@ -6,7 +6,8 @@ description: Generate and incrementally maintain SDLC documentation in docs/sdlc
 
 Maintain living, **incremental** SDLC documentation under `docs/sdlc/` so every new feature, enhancement, or bugfix updates the existing baseline instead of regenerating everything from scratch (saves tokens and preserves history).
 
-## Standard Output Layout (`docs/sdlc/`)
+## Standard Output Layout
+### 1. Living Markdown SDLC Docs (`docs/sdlc/`)
 | File | Contents |
 | :--- | :--- |
 | `docs/sdlc/01-hld.md` | **High-Level Design**: System context & container diagrams (Mermaid C4), deployment topology (e.g. Cloud Run/K8s), caching/queueing/auth architecture, NFRs, and key ADRs. |
@@ -14,6 +15,13 @@ Maintain living, **incremental** SDLC documentation under `docs/sdlc/` so every 
 | `docs/sdlc/03-schema-design.md` | **Schema Design**: Mermaid `erDiagram`, tables/collections, primary/foreign keys, indexes, constraints, and migration strategy (expand → migrate → contract). |
 | `docs/sdlc/04-sequences.md` | **Sequence Diagrams**: Mermaid `sequenceDiagram` for critical user/system flows (happy path + failure/timeout/compensation path). |
 | `docs/sdlc/05-developer-guide.md` | **Developer Guide**: Prerequisites, local setup, env vars (no secrets), build/test/lint commands, debugging tips, and **Incremental Change Log** per feature/PR. |
+
+### 2. Deployable Static Developer & API Portal (`docs/<app-name>/`) — *when requested*
+| File | Contents |
+| :--- | :--- |
+| `docs/<app-name>/openapi.yaml` | **OpenAPI 3.1 / Swagger spec** generated from actual controllers/routers & schemas (methods, paths, auth, request/response models, error codes, examples). |
+| `docs/<app-name>/api.html` | **Google API-style static API reference** (clean 3-column layout: left sidebar nav, center endpoint/schema docs, right copyable `curl`/JSON examples) — pure static HTML/CSS/JS, zero backend required. |
+| `docs/<app-name>/index.html` | **Deployable Static Portal Home** linking HLD, LLD, Schema, Sequences, Developer Guide, and API Reference — ready to deploy as-is to **GitHub Pages, Cloud Storage, S3, Netlify, or Cloud Run**. |
 
 ## Steps (Incremental Mode — Default)
 1. **Check existing docs**: Read only the relevant `docs/sdlc/*.md` files that exist, plus the current feature folder (`{{FEATURES_DIR}}/NNN-<slug>/`) or git diff (`skillforge run impact-analysis/changes.py --base origin/main`).
