@@ -88,10 +88,10 @@ You do **not** need to memorize Python scripts or CLI flags — the skills run t
 
 ```mermaid
 flowchart LR
-    T[🎫 Ticket / Idea] --> S{Sizing & Risk}
-    S -->|Bugfix / Hotfix| L1["🟢 Lane 1: Bugfix<br/>repro test → fix → preflight → review"]
-    S -->|Enhancement 1-3 pts| L2["🟡 Lane 2: Enhancement<br/>compact feature.md → preflight → implement → verify → sdlc-report"]
-    S -->|Epic / L2-L3 5+ pts| L3["🔵 Lane 3: Major Feature<br/>spec → plan + arch-advisor → tasks → implement → verify → review"]
+    T["Ticket or Idea"] --> S{"Sizing and Risk"}
+    S -->|"Bugfix or Hotfix"| L1["Lane 1: Bugfix - repro test, fix, preflight, review"]
+    S -->|"Enhancement 1-3 pts"| L2["Lane 2: Enhancement - feature.md, preflight, implement, verify, sdlc-report"]
+    S -->|"Epic 5+ pts"| L3["Lane 3: Major Feature - spec, plan, arch-advisor, tasks, implement, verify, review"]
 ```
 
 | CLI Command | Purpose |
