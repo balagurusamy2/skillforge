@@ -100,17 +100,17 @@ Each feature keeps everything in one folder, so one link (or the issue's branch)
 
 **Graphify and feature docs.** The Graphify commit hook re-parses code only; Markdown needs Graphify's semantic pass, which uses a model, so it is never run from a hook. Set it up with `skillforge graphify setup` (or `init --graphify`); update docs by hand (`/graphify . --update`) or let the agent decide: `detect_stack.py` reports when feature docs changed after the graph was built, and `changes.py` already lists which features' plan/tasks name the changed files — with no model call.
 
-## Architecture fit (requirement vs existing architecture)
-```bash
-S=.github/skills/architecture-fit/scripts       # or .claude/skills/...
-python3 $S/fitness.py init                      # propose .skillforge/architecture.json; review it
-python3 $S/fitness.py baseline                  # legacy code: accept today's violations
-python3 $S/arch_profile.py --out docs/architecture/profile.md
-python3 $S/arch_fit.py --answers .github/features/001-x/arch-fit.json --profile docs/architecture/profile.json --plan .github/features/001-x/plan.md
-python3 $S/fitness.py check --base origin/main  # fails only on NEW violations
-python3 $S/fitness.py export archunit           # or import-linter / dependency-cruiser for the build
-```
-`arch_fit.py` gives **L0** change in place, **L1** new component, **L2** new module, or **L3** new service/project from 8 evidence-backed drivers, with fixed rules. It lists the unknown answers that would change the level, warns about cycles and hotspots, and states alternatives and consequences.
+## How to run & get reports (in AI chat)
+You do **not** need to run individual Python scripts by hand—the skills run them automatically under the hood:
+
+| Goal | Just ask Copilot / Claude Code / OpenCode | Output |
+| :--- | :--- | :--- |
+| **Impact assessment** | *"Do an impact assessment"* | Confirms branch & source (Git diff / `.md` / Jira / chat), runs `preflight`, outputs risk-rated blast radius |
+| **Architecture fit & cloud eval** | *"Check architecture fit and evaluate cloud/caching options for this requirement"* | L0–L3 placement (`architecture-fit`) + env-aware standards (`arch-advisor`, e.g., Cloud Run local vs Redis cache) |
+| **Incremental SDLC reports** | *"Generate/update SDLC reports"* | Living `docs/sdlc/` (`01-hld.md`, `02-lld.md`, `03-schema-design.md`, `04-sequences.md`, `05-developer-guide.md`) |
+| **New app (greenfield)** | *"Bootstrap a new application"* | Intake questions → `AGENTS.md`, `.github/features/001-initial-mvp/`, `arch-advisor`, `docs/sdlc/` |
+
+For CI/CD or 1-command checks, use `skillforge preflight --base origin/main --json` and `skillforge gate check <spec|plan|verify> <feature>`. See `examples/USAGE.md` and `examples/developer-guide.html` for copy-paste prompts.
 
 ## Team and external skills
 ```bash
