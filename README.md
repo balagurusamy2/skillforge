@@ -5,14 +5,14 @@ One package that installs your team's AI setup into any repo, for **Claude Code*
 ## Install on Windows (PowerShell)
 ```powershell
 # Option A: clone, then run the script (installs uv if missing, puts skillforge on PATH, checks python3)
-git clone https://github.com/<your-org>/skillforge; cd skillforge
+git clone https://github.com/balagurusamy2/skillforge; cd skillforge
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 
 # Option B: no clone, straight from GitHub (pin a tag with -Ref)
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/<your-org>/skillforge/main/scripts/install.ps1))) -Repo <your-org>/skillforge -Ref v0.3.0
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/balagurusamy2/skillforge/main/scripts/install.ps1))) -Repo balagurusamy2/skillforge -Ref v0.3.0
 
 # Option C: plain uv
-uv tool install git+https://github.com/<your-org>/skillforge@v0.4.1
+uv tool install git+https://github.com/balagurusamy2/skillforge@v0.5.0
 
 # Set up a project (new or existing)
 .\scripts\init-project.ps1 -Path C:\work\my-app -Create -GitInit -Profiles java -Commit
@@ -30,7 +30,7 @@ macOS / Linux / WSL / Git Bash: `scripts/install.sh` and `scripts/init-project.s
 ## Install / update
 ```bash
 # install once per machine (from your org's Git repo)
-uv tool install git+https://github.com/<your-org>/skillforge
+uv tool install git+https://github.com/balagurusamy2/skillforge
 
 # in a project: detects java / python / angular and installs the matching stack skills
 skillforge init                                   # = --tools claude,copilot --profiles auto
@@ -140,4 +140,4 @@ bash tests/migrate_scenario.sh      # old specs/ + docs -> .github/features/, li
 ```
 
 Release: bump `version` in `pyproject.toml` and `src/skillforge/__init__.py`, tag `vX.Y.Z`, push.
-Teams can pin: `uv tool install git+https://github.com/<org>/skillforge@v0.4.1`.
+Teams can pin: `uv tool install git+https://github.com/<org>/skillforge@v0.5.0`.

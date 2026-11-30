@@ -396,10 +396,12 @@ def cmd_list(a):
     cfg = load_json(root / CONFIG, {}) or {}
     profiles = cfg.get("profiles", [])
 
+    fdir = cfg.get("features_dir", FEATURES_DIR)
+
     def show(title, items):
         print(title)
         for name, desc, tag in items:
-            print(f"  {name:24} {tag:18} {desc[:70]}")
+            print(f"  {name:24} {tag:18} {desc.replace('{{FEATURES_DIR}}', fdir)[:70]}")
 
     core = []
     for s in iter_dir("skills"):
