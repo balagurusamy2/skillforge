@@ -1,21 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Skillforge Logo">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#1e293b"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="50%" stop-color="#818cf8"/>
-      <stop offset="100%" stop-color="#34d399"/>
+    <linearGradient id="g4" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#ec4899"/>
     </linearGradient>
   </defs>
-  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)" stroke="url(#accent)" stroke-width="4"/>
-  <!-- Spark / AI star -->
-  <path d="M64 20 L69 35 L84 40 L69 45 L64 60 L59 45 L44 40 L59 35 Z" fill="url(#accent)"/>
-  <!-- Forge anvil / code brackets -->
-  <path d="M32 68 L22 78 L32 88" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M96 68 L106 78 L96 88" fill="none" stroke="#34d399" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M40 70 H88 L82 86 H46 Z" fill="url(#accent)" opacity="0.92"/>
-  <rect x="44" y="92" width="40" height="8" rx="4" fill="#94a3b8"/>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="#130f1e"/>
+  <!-- 3 stacked modular skill layers -->
+  <polygon points="64,26 98,44 64,62 30,44" fill="url(#g4)"/>
+  <path d="M30 64 L64 82 L98 64" fill="none" stroke="#c084fc" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M30 82 L64 100 L98 82" fill="none" stroke="#6b21a8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
