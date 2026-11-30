@@ -6,7 +6,16 @@ description: Analyse the impact or blast radius of a planned change in a large o
 
 Two passes: **Graphify** for a fast, language-independent map, then **precise per-language tracing** with tools already on the machine. Never report an impact you did not trace to a file.
 
-Scripts live in this skill's `scripts/` folder; run them with `python3` (stdlib only, read-only, no network).
+Scripts live in this skill's `scripts/` folder; run them via `skillforge run impact-analysis/<script>.py` (or `skillforge preflight --base <base> --json` for a 1-call summary).
+
+## Quick Intake (Ask Once Before Analysing)
+When the user asks for an impact assessment without giving all details:
+1. Run `git branch --show-current` and `git status -s` to detect the active branch and pending changes.
+2. Ask **one short numbered set of questions** (all at once) and wait for answers before scanning:
+   - **1. Branch / Base:** You are on `<current-branch>` (base: `origin/main`). Confirm this branch, or name another?
+   - **2. Requirement source:** What are we assessing? (a) Current Git diff, (b) Local Markdown/spec file path, (c) Jira/GitHub issue ID or pasted text, or (d) Short description here?
+   - **3. Extras (optional):** Also run `arch-advisor` (cloud/cache/DB standards) or incremental `sdlc-report`? *(Default: only if infra/schema/boundary changes are detected.)*
+3. Once answered, run `skillforge preflight --base <base> --json` (and `changes.py` / tracers as needed), auto-chain `arch-advisor` or `architecture-fit` **only** if relevant, and deliver the risk-rated assessment + recommended solution.
 
 ## Pick the mode first
 | The developer… | Mode | Start with |

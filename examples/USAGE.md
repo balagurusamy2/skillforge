@@ -28,25 +28,46 @@ skillforge init --tools claude,copilot --skills-location auto
 
 ## 2. Daily Agile Workflows (Copy-Paste Prompts)
 
-### Lane 1: Bugfix / Hotfix (Fastest, ~5k tokens)
+### Scenario A: New Application (Greenfield)
+> **Prompt:**
+> ```text
+> I am starting a new application. Ask me a concise set of intake questions all at once:
+> 1. Business goal & target users
+> 2. Tech stack (backend, frontend, DB, cache/queue) & deployment target (e.g., Cloud Run, K8s)
+> 3. Key functional requirements, NFRs (latency, scale, auth/compliance), and initial test strategy
+>
+> Record my answers in `AGENTS.md` (This repo) and `.github/features/001-initial-mvp/` (`feature.md`, `spec.md`, `plan.md`, `tasks.md`).
+> Run `arch-advisor` for the deployment environment, implement test-first, update `.github/features/README.md` + `docs/sdlc/` changelog, and once the codebase exceeds ~20 source files, run `skillforge graphify setup && skillforge graphify build` and inform me.
+> ```
+
+### Scenario B: New Module (Existing Repo — L2 Architecture Fit)
+> **Prompt:**
+> ```text
+> I need to add a new module (e.g., Billing / Notifications) to this existing repo.
+> 1. Run `skillforge preflight --json` and `architecture-fit` to confirm L2 (new module) vs L1/L3 and check module boundaries.
+> 2. Create `.github/features/NNN-<module-slug>/` with functional requirements, NFRs, and test cases.
+> 3. After my approval, implement test-first, update `.github/features/README.md` changelog, and run `sdlc-report` (incremental mode) to update `docs/sdlc/`.
+> ```
+
+### Scenario C: Enhancement (Sprint Story, 1–3 Story Points — Lane 2)
+> **GitHub Copilot / Claude Code / OpenCode:**
+> ```text
+> Use Agile Lane 2 (Enhancement) for: Add pagination (`page`, `size`) to GET /api/v1/orders.
+> 1. Create a compact `.github/features/002-orders-pagination/feature.md` with ACs, NFRs, and files to touch, then stop for my approval.
+> 2. After approval, implement test-first, run `spec-verify`, update `.github/features/README.md` changelog, and run `sdlc-report` in incremental mode to update `docs/sdlc/02-lld.md` and `05-developer-guide.md`.
+> ```
+
+### Scenario D: Bugfix / Hotfix (Fastest, ~5k tokens — Lane 1)
 > **GitHub Copilot / Claude Code / OpenCode:**
 > ```text
 > Use Agile Lane 1 (Bugfix) for issue #412: NullPointerException / 500 error when order items list is empty.
 > 1. Write a failing reproduction test first.
 > 2. Implement the minimal fix.
-> 3. Run `skillforge run impact-analysis/changes.py --base origin/main` and the test suite (quiet mode).
+> 3. Run `skillforge preflight --base origin/main --json` and the test suite (quiet mode).
 > 4. Give me a 3-line PR summary (root cause, fix, test evidence).
 > ```
 
-### Lane 2: Sprint Enhancement (1–3 Story Points)
-> **GitHub Copilot / Claude Code / OpenCode:**
-> ```text
-> Use Agile Lane 2 (Enhancement) for: Add pagination (`page`, `size`) to GET /api/v1/orders.
-> 1. Create a compact `.github/features/002-orders-pagination/feature.md` with ACs and files to touch, then stop for my approval.
-> 2. After approval, implement test-first, run `spec-verify`, and run `sdlc-report` in incremental mode to update `docs/sdlc/02-lld.md` and `05-developer-guide.md`.
-> ```
-
-### Lane 3: Major Feature / Epic (5+ Story Points)
+### Scenario E: Major Feature / Epic (5+ Story Points — Lane 3)
 Start a **fresh chat session per phase** to save 60%+ tokens:
 1. **Session 1 (Spec):**
    ```text
@@ -68,7 +89,17 @@ Start a **fresh chat session per phase** to save 60%+ tokens:
 
 ---
 
-## 3. Architecture Evaluation (`arch-advisor`)
+## 3. Impact Assessment (Zero Flags Needed)
+
+> **Just type in Copilot, Claude Code, or OpenCode:**
+> ```text
+> Do an impact assessment.
+> ```
+> The AI automatically checks your current Git branch, asks 3 quick questions once (confirm branch, requirement source: Git diff / `.md` file / Jira / chat text, and optional `arch-advisor`/`sdlc-report`), then runs `skillforge preflight --json` and delivers the risk-rated assessment + solution.
+
+---
+
+## 4. Architecture Evaluation (`arch-advisor`)
 
 > **Example Prompt (Cloud Run + Caching):**
 > ```text

@@ -27,6 +27,7 @@
 4. Never invent APIs, config keys or library versions — read the code or the docs (use the docs MCP server).
 5. No secrets, tokens or customer data in code, logs, prompts or commit messages.
 6. Prefer the team skills installed by Skillforge ({{SKILLS_DIRS}}) when a task matches them: spec-driven flow, architecture fit, impact analysis, stack skills, review, testing, deploy, reports. Team-specific skills are authored in `.skillforge/skills/`.
+7. **Impact assessment shortcut:** When asked to "do an impact assessment", "check blast radius", or "what will this break?", immediately use `impact-analysis` — detect the current git branch, ask the quick intake questions once (branch, requirement source: git diff / `.md` file / Jira / chat), and proceed with `skillforge preflight --json` after confirmation.
 
 ## Running skill scripts
 Skills call helper scripts as `python3 <skills-dir>/<skill>/scripts/<script>.py`. If `python3` isn't available (common on Windows, where it can open the Microsoft Store), run the same script with `skillforge run <skill>/<script>.py <args>` (e.g. `skillforge run impact-analysis/changes.py --base origin/main`), or with `python` / `py -3`.

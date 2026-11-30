@@ -996,12 +996,29 @@ def _resolve_feature_dir(root: Path, slug_or_path: str) -> Path:
     return root / slug_or_path
 
 
+def _count_source_files(root: Path, limit: int = 30) -> int:
+    exts = {".py", ".java", ".kt", ".ts", ".tsx", ".js", ".jsx", ".go", ".cs", ".rs", ".rb"}
+    count = 0
+    for dp, dn, fn in os.walk(root):
+        dn[:] = [d for d in dn if d not in DETECT_SKIP and not d.startswith(".")]
+        for f in fn:
+            if Path(f).suffix.lower() in exts:
+                count += 1
+                if count >= limit:
+                    return count
+    return count
+
+
 def cmd_preflight(a):
     root = Path.cwd()
     cfg = load_json(root / CONFIG, {}) or {}
+    src_count = _count_source_files(root)
+    graph_exists = (root / "graphify-out" / "graph.json").exists()
     result: dict = {
         "profiles": cfg.get("profiles") or detect_profiles(root),
         "features_dir": features_dir(root),
+        "source_files_sampled": src_count,
+        "graphify_recommended": (src_count >= 25 and not graph_exists),
     }
     if a.feature:
         fdir = _resolve_feature_dir(root, a.feature)
